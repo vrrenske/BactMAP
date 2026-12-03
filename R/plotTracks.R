@@ -18,6 +18,14 @@ plotTracks <- function(meshdata,
                        cell = "all",
                        transparency = 0.2
 ){
+  #a bactmap object holds all the data
+  if(!missing(meshdata) && inherits(meshdata, "bactmap")){
+    bm <- unpack_bactmap(meshdata)
+    meshdata <- bm$mesh
+    if(missing(spotdata) && !is.null(bm$spots_relative)) spotdata <- bm$spots_relative
+    if(missing(objectdata) && !is.null(bm$object_relative)) objectdata <- bm$object_relative
+    if(missing(mag)) mag <- bm$mag
+  }
   outplot <- ggplot2::ggplot() + ggplot2::theme_minimal()
   if(cell[1]!="all"&is.numeric(cell)==FALSE){stop("Cell number not recognized. Give cell number or keep default (cell='all') to return all cells")}
 

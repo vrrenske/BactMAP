@@ -35,6 +35,11 @@ Use \code{getPixels2um()} and \code{addPixels2um()} to check which conversion fa
 
 }
 \value{
+A \code{bactmap} object (see \code{\link{new_bactmap}}) with the tables \code{cells}, \code{outlines},
+\code{spots} and \code{objects}, and any other output in \code{extra}. Read the tables with \code{\link{bm_cells}()} etc.
+The old element names below still work (\code{out$mesh}, \code{out$spots_relative}, ...) and give the old tables;
+set \code{options(bactMAP.output = "legacy")} or use \code{\link{as_legacy}()} to get this list:
+
 List of items containing:
 \item{$mesh}{dataframe containing MicrobeJ outlines of the cell}
 \item{$spotframe}{dataframe containing MicrobeJ spot x/y coordinates and cell identifying number.}

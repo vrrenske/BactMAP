@@ -44,6 +44,11 @@ extr_ObjectJ( dataloc,
  ObjectJ can already convert it's data to micron for you! Therefore, the default setting for "mag" is "no_PixelCorrection". Check what your settings are before converting the data using BactMAP.
 }
 \value{
+A \code{bactmap} object (see \code{\link{new_bactmap}}) with the tables \code{cells}, \code{outlines},
+\code{spots} and \code{objects}, and any other output in \code{extra}. Read the tables with \code{\link{bm_cells}()} etc.
+The old element names below still work (\code{out$mesh}, \code{out$spots_relative}, ...) and give the old tables;
+set \code{options(bactMAP.output = "legacy")} or use \code{\link{as_legacy}()} to get this list:
+
  \item{$cellList}{
  The original CSV as dataframe.
  }

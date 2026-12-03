@@ -22,6 +22,11 @@ extr_Oufti(matfile, mag="No_PixelCorrection", phylo=FALSE, cellList=FALSE)
 }
 
 \value{
+A \code{bactmap} object (see \code{\link{new_bactmap}}) with the tables \code{cells}, \code{outlines},
+\code{spots} and \code{objects}, and any other output in \code{extra}. Read the tables with \code{\link{bm_cells}()} etc.
+The old element names below still work (\code{out$mesh}, \code{out$spots_relative}, ...) and give the old tables;
+set \code{options(bactMAP.output = "legacy")} or use \code{\link{as_legacy}()} to get this list:
+
 A list containing:
 \item{$cellList}{The complete cellList as it is displayed in oufti's output.}
 \item{$mesh}{A dataframe containing the following columns: \code{X, Y, cell, frame, num, max.width, length, steplength, max.length, area, Xmid, Ymid, X_rot, Y_rot, angle, Xrot_micron, Yrot_micron, max_um, maxwum}. See standard mesh output for more information.}

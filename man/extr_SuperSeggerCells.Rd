@@ -55,6 +55,11 @@ For extr_SuperSeggerClist:
 Use *addPixels2um()* to add a new conversion factor.
 }
 \value{
+A \code{bactmap} object (see \code{\link{new_bactmap}}) with the tables \code{cells}, \code{outlines},
+\code{spots} and \code{objects}, and any other output in \code{extra}. Read the tables with \code{\link{bm_cells}()} etc.
+The old element names below still work (\code{out$mesh}, \code{out$spots_relative}, ...) and give the old tables;
+set \code{options(bactMAP.output = "legacy")} or use \code{\link{as_legacy}()} to get this list:
+
 
 From extr_SuperSeggerCells():
 

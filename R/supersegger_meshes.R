@@ -169,5 +169,5 @@ extr_SuperSeggerCells <- function(loc, frames, mag, timelapse=FALSE, startframe=
   if(missing(mag)){
     finalframe$pixel2um <- c("No_PixelCorrection" = 1)
   }
-  return(finalframe)
+  return(finish_import(finalframe, "SuperSegger"))
 }

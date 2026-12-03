@@ -28,6 +28,11 @@ extr_Morphometrics(morphpath, mag, turncells = TRUE, cellList=FALSE)
 }
 
 \value{
+A \code{bactmap} object (see \code{\link{new_bactmap}}) with the tables \code{cells}, \code{outlines},
+\code{spots} and \code{objects}, and any other output in \code{extra}. Read the tables with \code{\link{bm_cells}()} etc.
+The old element names below still work (\code{out$mesh}, \code{out$spots_relative}, ...) and give the old tables;
+set \code{options(bactMAP.output = "legacy")} or use \code{\link{as_legacy}()} to get this list:
+
 
   \item{cellList }{dataframe containing the original data extracted from Morphometrics.}
   \item{mesh }{dataframe containing the coordinates of the outlines of the cell, cell dimensions and if *turncells==TRUE*, the coordinates of each cell turned and repositioned to [0,0]}

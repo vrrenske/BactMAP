@@ -19,7 +19,7 @@ image_to_frame <- function(img){
   nr <- nrow(img)
   nc <- ncol(img)
   out <- data.frame(values = as.vector(t(img)),
-                    x = rep(seq_len(nc) - 1, times = nr),
+                    x = rep(seq_len(nc) - 1L, times = nr),
                     y = rep(seq_len(nr), each = nc))
   out[!is.na(out$values),]
 }
@@ -27,6 +27,7 @@ image_to_frame <- function(img){
 
 #' @export
 extr_OriginalCells <- function(imdatframe, mesh, surroundings=FALSE, turnCell=TRUE){
+  mesh <- legacy_mesh(mesh)
   #if("area"%in%colnames(mesh)){
   #  mesh <- mesh[mesh$area>2,]
  # }
@@ -65,6 +66,7 @@ plotCellsTime <- function(celdat,
     maxf <- max(celdat$frame)
   }
 
+  if(!missing(meshdata)) meshdata <- legacy_mesh(meshdata)
   if(outlines==TRUE&!missing(meshdata)){
     if("numpoint"%in%colnames(meshdata)){
       meshdata$num <- meshdata$numpoint
@@ -100,7 +102,6 @@ plotCellsTime <- function(celdat,
 
 
 pinping <- function(dat, mesh, x, surroundings=FALSE){
-  message(paste("Cell", x))
   mesh <- mesh[mesh$cell==x,]
 
   if(surroundings==FALSE){
@@ -116,7 +117,9 @@ pinping <- function(dat, mesh, x, surroundings=FALSE){
   #if pip == 1, the point is inside the polygon. if p==0, it is not.
   #I replace the pips which are 1 with the cell number x
   p$pip[p$pip!=0] <- x
-  datje <- merge(dat, p[p$pip!=0,])
+  datje <- dat[p$pip!=0, , drop=FALSE]
+  datje$pip <- p$pip[p$pip!=0]
+  datje <- datje[order(paste(datje$x, datje$y, sep="\r")), , drop=FALSE] # same pixel order (pointN) as the previous merge()
   }
   if(surroundings==TRUE){
   mesh <- unique(mesh[,c("Xmid","Ymid", "max.length", "max.width", "angle")])
@@ -136,7 +139,9 @@ pinping <- function(dat, mesh, x, surroundings=FALSE){
   p <- data.frame("x"= dat$x, "y"=dat$y, "pip"=p)
   #add cell number (as pip so it matches the situation with the cell outlines)
   p$pip[p$pip!=0] <- x
-  datje <- merge(dat, p[p$pip!=0,])
+  datje <- dat[p$pip!=0, , drop=FALSE]
+  datje$pip <- p$pip[p$pip!=0]
+  datje <- datje[order(paste(datje$x, datje$y, sep="\r")), , drop=FALSE] # same pixel order (pointN) as the previous merge()
   }
   return(datje)
 }
@@ -240,6 +245,12 @@ plotRaw <- function(tiffdata,
                     spotcolor="yellow",
                     valuerange,
                     legend=FALSE){
+  #a bactmap object holds the cell outlines and the spots
+  if(!missing(meshdata) && inherits(meshdata, "bactmap")){
+    bm <- as_legacy(meshdata)
+    if(missing(spotdata) && !is.null(bm$spotframe)) spotdata <- bm$spotframe
+    meshdata <- bm$mesh
+  }
 
   if(missing(valuerange)!=T&missing(tiffdata)!=T){
     tiffdata[[frameN]] <- tiffdata[[frameN]][tiffdata[[frameN]]$value>valuerange[1]&tiffdata[[frameN]]$value<valuerange[2],]

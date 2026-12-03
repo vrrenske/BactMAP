@@ -107,7 +107,7 @@ getFilesIlastik <- function(directory,name_classes = c("attack", "inside"), smoo
   outlist$mesh$maxwum <- outlist$mesh$max.width * unlist(get(magnificationList, envir=magEnv)[mag])
   outlist$mesh$area_um <- outlist$mesh$area * unlist(get(magnificationList, envir=magEnv)[mag])
 
-  return(outlist)
+  return(finish_import(outlist, "Ilastik"))
 
 }
 

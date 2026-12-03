@@ -132,3 +132,42 @@ polygon_area <- function(x, y) {
   nxt <- c(seq_len(n)[-1], 1L)
   abs(sum(x * y[nxt] - x[nxt] * y)) / 2
 }
+
+## ---- vectorised per-cell geometry -------------------------------------------
+## The pattern `do.call(rbind, lapply(unique(id), function(i) f(df[df$id == i, ])))`
+## scans the whole table once per cell and copies every piece again in rbind().
+## Instead: split the row indices once, compute a few numbers per cell, and do
+## the per-row work (rotation) as one vectorised calculation.
+
+# Integer group index (1, 2, ...) in order of first appearance.
+group_index <- function(key) {
+  match(key, unique(key))
+}
+
+# One key per (frame, cell); NA-safe and independent of locale.
+cell_key <- function(frame, cell) {
+  paste(frame, cell, sep = "\r")
+}
+
+# Minimum bounding box of every group of points. Returns one row per group, in
+# order of `group_index(key)`: angle (degrees, as min_bbox), width, height, the
+# box centre (x_mid, y_mid), area of the outline and the first row of the group.
+group_boxes <- function(x, y, key, area = FALSE) {
+  g <- group_index(key)
+  idx <- split(seq_along(x), g)
+  res <- vapply(idx, function(i) {
+    b <- min_bbox(x[i], y[i])
+    c(b$angle, b$width, b$height, mean(b$pts[, 1]), mean(b$pts[, 2]),
+      if (area) polygon_area(x[i], y[i]) else NA_real_)
+  }, numeric(6))
+  data.frame(angle = res[1, ], width = res[2, ], height = res[3, ],
+             x_mid = res[4, ], y_mid = res[5, ], area = res[6, ],
+             first = vapply(idx, `[`, 1L, 1L), row.names = NULL)
+}
+
+# Rotate points (x, y) around the origin by `angle` (radians, vectorised).
+rotate_xy <- function(x, y, angle) {
+  ca <- cos(angle)
+  sa <- sin(angle)
+  list(x = x * ca - y * sa, y = x * sa + y * ca)
+}

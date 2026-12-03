@@ -161,6 +161,14 @@ superfun <- function(dat, bins,mag){
 #' @export
 createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenYellow", lineColor = "white", mag="No_PixelCorrection", AllPlot=F, Xm="X", Ym="Y", viridis=FALSE, showPlot=TRUE, getData=FALSE, getSummary=TRUE){
 
+  #a bactmap object holds both the spots and the cell outlines
+  if(!missing(spotdata) && inherits(spotdata, "bactmap")){
+    bm <- unpack_bactmap(spotdata)
+    if(is.null(bm$spots_relative)) stop("This bactmap object has no spots inside cells.")
+    spotdata <- bm$spots_relative
+    if(missing(meshdata)) meshdata <- bm$mesh
+    if(missing(mag)) mag <- bm$mag
+  }
   if(missing(mag)!=T&is.numeric(unlist(get(magnificationList,envir=magEnv)[mag]))==FALSE){
     stop("Magnification conversion factor not recognized. Please use addPixels2um('pixelName', pixelsize) to add your conversion factor")
   }

@@ -9,23 +9,12 @@
 
 
 mark_Division <- function(timelapse){
-  timelapse$division <- 1
   timelapse <- timelapse[order(timelapse$cell, timelapse$frame),]
-
-  for(n in 1:(nrow(timelapse)-1)){
-    if(timelapse$cell[n] == timelapse$cell[n+1]){
-      if(timelapse$max.length[n+1]<3/4*timelapse$max.length[n]){
-        timelapse$division[n+1] <- timelapse$division[n]+1
-      }
-      else{
-        timelapse$division[n+1]<- timelapse$division[n]
-      }
-    }
-    else{
-      timelapse$division[n+1] <- 1
-    }
-  }
-  timelapse$division <- as.numeric(timelapse$division)
+  # a new division starts when a cell shrinks to less than 3/4 of its length in the previous frame
+  n <- nrow(timelapse)
+  same_cell <- c(FALSE, timelapse$cell[-1] == timelapse$cell[-n])
+  shrinks <- c(FALSE, timelapse$max.length[-1] < 3/4*timelapse$max.length[-n])
+  timelapse$division <- as.numeric(stats::ave(as.numeric(same_cell & shrinks), timelapse$cell, FUN = cumsum) + 1)
   return(timelapse)
 }
 

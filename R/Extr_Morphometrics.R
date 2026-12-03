@@ -15,18 +15,13 @@ extr_Morphometrics_cellList <- function(morphpath){
   need_pkgs("R.matlab", "to read Morphometrics .mat files")
   morphdata <- R.matlab::readMat(morphpath)
   framenum <- 2*(1:(length(morphdata$frame)/2))
-  for(u in framenum){
+  cellList <- lapply(framenum, function(u){
     cellListf <- data.frame(t(data.frame(morphdata$frame[u])))
-    if(nrow(cellListf)!=0){
-      cellListf$frame <- u/2
-      if(u==2){
-        cellList <- cellListf
-      }
-      else{
-        cellList <- rbind(cellList, cellListf)
-      }
-    }
-  }
+    if(nrow(cellListf)==0) return(NULL)
+    cellListf$frame <- u/2
+    cellListf
+  })
+  cellList <- do.call(rbind, cellList)
 
   cellList <- cellList[cellList$area>24,]
   return(cellList)
@@ -94,6 +89,6 @@ extr_Morphometrics <- function(morphpath, mag, turncells = TRUE, cellList=FALSE)
   }
   listM$mesh$num <- listM$mesh$numpoint
   listM$mesh$numpoint <- NULL
-  return(listM)
+  return(finish_import(listM, "Morphometrics"))
 }
 

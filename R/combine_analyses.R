@@ -12,6 +12,12 @@
 #1. combine.analyses: function(listofdataframes, listofconditions, listofcolors)
 #'@export
 combineDataframes <- function(listofdataframes, listofconditions, listofchannels, output = "finalframe"){
+  #bactmap objects are combined into one bactmap
+  if(length(listofdataframes) > 0 && all(vapply(listofdataframes, inherits, logical(1), "bactmap"))){
+    return(bm_bind(listofdataframes,
+                   condition = if(!missing(listofconditions)) listofconditions,
+                   channel = if(!missing(listofchannels)) listofchannels))
+  }
 
   listofdataframes <- lapply(listofdataframes, function(x) checkVersionCompatible(x))
 
@@ -106,6 +112,14 @@ plotOverlay <- function(meshdata,
                         dotsize=1,
                         summaryquant=FALSE){
 
+  #a bactmap object holds all the data
+  if(!missing(meshdata) && inherits(meshdata, "bactmap")){
+    bm <- unpack_bactmap(meshdata)
+    meshdata <- bm$mesh
+    if(missing(spotdata) && !is.null(bm$spots_relative)) spotdata <- bm$spots_relative
+    if(missing(objectdata) && !is.null(bm$object_relative)) objectdata <- bm$object_relative
+    if(missing(mag)) mag <- bm$mag
+  }
   #check type input
   if(type!="all"&type!="projection"&type!="histogram"&type!="length"&type!="width"){type <- readline("Please give type of plot: 'histogram', 'length', 'width', 'projection', or 'all' and press enter to confirm.")
     if(type!="all"&type!="projection"&type!="histogram"&type!="length"&type!="width"){stop("Plot type not recognized")}

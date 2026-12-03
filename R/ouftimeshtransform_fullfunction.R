@@ -51,44 +51,26 @@ sprOuftimesh <- function(cellList){
   mesh$frame <- mesh$frameNumber
   mesh$cell <- as.numeric(mesh$cellId)
   mesh$max.length <- as.numeric(mesh$length)
-  mesh$length <- NULL
-  mesh$frameNumber <- NULL
-  mesh$cellId <- NULL
-  x <- 1
-  for(n in 1:nrow(mesh)){
-    if(!is.na(mesh$max.length[n])){
-      dat <- data.frame(t(do.call('rbind', strsplit(as.character(mesh$mesh[n]), ';', fixed=TRUE))))
-      colnames(dat) <- "cord"
-      dat$cord <- as.character(dat$cord)
-      for(z in 1:nrow(dat)){
-        if(substring(dat$cord[z], 1, 1) == " "){
-          dat$cord[z] <- substring(dat$cord[z], 2)
-        }
-      }
-      dat <- data.frame(t(do.call('rbind', strsplit(as.character(dat$cord), ' ', fixed=TRUE))))
-      colnames(dat) <- c("x0", "y0", "x1", "y1")
-      dat$num <- 0:(nrow(dat)-1)
-      dat$x0 <- as.numeric(as.character(dat$x0))
-      dat$y0 <- as.numeric(as.character(dat$y0))
-      dat$x1 <- as.numeric(as.character(dat$x1))
-      dat$y1 <- as.numeric(as.character(dat$y1))
-      xdist <- dat$x0 - dat$x1
-      ydist <- dat$y0 - dat$y1
-      widths <- sqrt(xdist^2 + ydist^2)
-      max_width <- max(widths)
-      dat$max.width <- max_width
-      dat$frame <- mesh$frame[n]
-      dat$cell <- mesh$cell[n]
-      dat$max.length <- mesh$max.length[n]
-      dat$length <- dat$max.length/max(dat$num)*dat$num
-      #print(mesh$cell[n])
-      if(x==1){
-        MESH <- dat
-      }
-      if(x>1){MESH <- rbind(dat,MESH)}
-      x <- x + 1
-    }
-  }
+  mesh <- mesh[!is.na(mesh$max.length), , drop = FALSE]
+  # one mesh string per cell: four ';'-separated coordinate vectors x0, y0, x1, y1
+  cells <- lapply(seq_len(nrow(mesh)), function(n){
+    cord <- strsplit(as.character(mesh$mesh[n]), ';', fixed=TRUE)[[1]]
+    cord <- sub("^ ", "", cord)
+    dat <- data.frame(t(do.call('rbind', strsplit(cord, ' ', fixed=TRUE))))
+    colnames(dat) <- c("x0", "y0", "x1", "y1")
+    dat$num <- 0:(nrow(dat)-1)
+    dat$x0 <- as.numeric(dat$x0)
+    dat$y0 <- as.numeric(dat$y0)
+    dat$x1 <- as.numeric(dat$x1)
+    dat$y1 <- as.numeric(dat$y1)
+    dat$max.width <- max(sqrt((dat$x0 - dat$x1)^2 + (dat$y0 - dat$y1)^2))
+    dat$frame <- mesh$frame[n]
+    dat$cell <- mesh$cell[n]
+    dat$max.length <- mesh$max.length[n]
+    dat$length <- dat$max.length/max(dat$num)*dat$num
+    dat
+  })
+  MESH <- do.call(rbind, rev(cells))
   minPointTwo <- stats::quantile(MESH$max.length, probs=seq(0, 0.02, 0.02))[[2]]
   return(MESH[MESH$max.length>minPointTwo,])
 }
@@ -117,32 +99,18 @@ sprOuftispot <- function(cellList){
   REP <- REP[!is.na(REP$cell),]
   REP$frameNumber <- NULL
   REP$cellId <- NULL
-  u <- 0
-  for(n in 1:nrow(REP)){
-    if(REP$spots[n] != " "){
-      dat3 <- data.frame(t(do.call('rbind', strsplit((REP$spots[n]), ';', fixed=TRUE))))
-      colnames(dat3) <- "sp"
-      dat3$cnt <- 1:nrow(dat3)
-      dat3 <- dat3[1:5,]
-      dat3$sp <- as.character(dat3$sp)
-      dat3$sp <- gsub("-", " -", dat3$sp)
-      for(z in 1:nrow(dat3)){
-        if(substring((dat3$sp[z]), 1, 1)== " "){
-          dat3$sp[z] <- substring((dat3$sp[z]), 2)
-        }
-      }
-      dat3 <- data.frame(t(do.call('rbind', strsplit((dat3$sp), " ", fixed=TRUE))))
-      colnames(dat3) <- c("l", "d", "x", "y", "positions")
-      dat3$frame <- REP$frame[n]
-      dat3$cell <- REP$cell[n]
-      if(nrow(dat3)>0){
-        u <- u+1
-      }
-      if(u==1){
-        repN <- dat3
-      } else { repN <- rbind(repN,dat3)}
-    }
-  }
+  # spot string per cell: five ';'-separated vectors l, d, x, y, positions
+  spots <- lapply(which(REP$spots != " "), function(n){
+    sp <- strsplit(REP$spots[n], ';', fixed=TRUE)[[1]][1:5]
+    sp <- gsub("-", " -", sp)
+    sp <- ifelse(substring(sp, 1, 1)==" ", substring(sp, 2), sp)
+    dat3 <- data.frame(t(do.call('rbind', strsplit(sp, " ", fixed=TRUE))))
+    colnames(dat3) <- c("l", "d", "x", "y", "positions")
+    dat3$frame <- REP$frame[n]
+    dat3$cell <- REP$cell[n]
+    dat3
+  })
+  repN <- do.call(rbind, spots)
   repN$l <- as.numeric(as.character(repN$l))
   repN$d <- as.numeric(as.character(repN$d))
   repN$x <- as.numeric(as.character(repN$x))

@@ -2,6 +2,26 @@
 
 ### Version 0.2.0.9000 (development)
 
+#### New data model
+
+* New `bactmap` object: the cells, cell outlines, spots, objects and object outlines of an experiment as separate tables linked by integer `cell_id` / `object_id`. Per-cell values (length, width, area, ...) are stored once per cell instead of on every outline point, relative coordinates are called `x_rel` / `y_rel` in every table, and all sizes are in one unit (micron when the pixel size is known, recorded in the metadata). For the DnaX example this takes 3x less memory.
+* `as_bactmap()` converts the output of the `extr_*()` functions; `as_legacy()` converts back. Get the tables with `bm_cells()`, `bm_outlines()`, `bm_spots()`, `bm_objects()`, `bm_object_outlines()` and `bm_meta()`, or one flat table with `as.data.frame(x, table = "spots")` / `tibble::as_tibble()`.
+* `write_bactmap()` / `read_bactmap()` save a bactmap as `.rds`, or as a folder of Parquet files (with the arrow package).
+* `plotTracks()`, `plotOverlay()`, `createPlotList()`, `plotObjects()`, `plotRaw()`, `plotCellsTime()`, `extr_OriginalCells()`, `spotsInBox()` and `objectInBox()` accept a bactmap object instead of separate data frames.
+* **Breaking:** the importers of cell outlines (`extr_Oufti()`, `extr_MicrobeJ()`, `extr_ObjectJ()`, `extr_Meshes()`, `extr_Morphometrics()`, `extr_SuperSeggerCells()`, `getFilesIlastik()`) now return a bactmap object. Old code keeps working: `out$mesh`, `out$spots_relative` etc. still give the old tables (with a warning once per session). Set `options(bactMAP.output = "legacy")` to get the old list, or convert with `as_legacy()`. Importers of spots only (`extr_Spots()`) and images are unchanged.
+* Output that has no place in the model (e.g. ObjectJ's `cellList`, Ilastik's `midLines`) is kept in `x$extra` and listed by `print()`. Spots found outside any cell are kept with `cell_id = NA`. Ilastik's `class` is part of the cell key.
+* `bm_bind()` combines bactmap objects, with an optional `condition` / `channel` per object; `combineDataframes()` does the same when given bactmap objects.
+* Cells without spots now have `totalspot = 0` (was 1) after a round trip through `as_legacy()`.
+
+#### Faster processing
+
+* Turning cells (`meshTurn()`), finding spots in cells (`spotsInBox()`), object centres and pixel rotation are vectorised: the bounding box is computed once per cell, and the rotation for all rows at once. On the DnaX example `meshTurn()` and `spotsInBox()` are 3-4x faster; rotating raw image pixels is about 50x faster.
+* Data frames are no longer grown row by row (`rbind()` in a loop) in the Oufti, Morphometrics and ObjectJ importers.
+* Image pixel coordinates are stored as integers.
+* Removed the unused function `spotrExtractSpotsObjectJ()`.
+
+#### Dependencies
+
 Dependency overhaul. Results are checked against the output of version 0.1.0.1 with a regression test suite (`tests/testthat`).
 
 * Requires R >= 4.1 and ggplot2 >= 3.5.0 (also works with ggplot2 4.0).

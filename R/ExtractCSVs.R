@@ -251,8 +251,7 @@ extr_MicrobeJ <- function(dataloc,
     objectsout <- objectsout  %>% dplyr::group_by(.data$obID) %>% dplyr::mutate(obarea=polygon_area(.data$ob_x, .data$ob_y)) %>% dplyr::ungroup()
     objectsout$cell <- NULL
     objectsout$num <- NULL
-    pathframe <- do.call('rbind',lapply(unique(objectsout$obID), function(x) data.frame("obID"=x, "obpath"=c(1:nrow(objectsout[objectsout$obID==x,])))))
-    objectsout$obpath <- pathframe$obpath
+    objectsout$obpath <- stats::ave(seq_len(nrow(objectsout)), objectsout$obID, FUN = seq_along)
     outlist$objectframe <- objectsout
   }
   if(missing(spotloc)!=T&missing(dataloc)!=T){
@@ -314,7 +313,7 @@ extr_MicrobeJ <- function(dataloc,
   if(cellList==FALSE){
     outlist$cellList <- NULL
   }
-  return(outlist)
+  return(finish_import(outlist, "MicrobeJ"))
 }
 
 ##ISBatch
@@ -460,7 +459,7 @@ extr_ObjectJ <- function(dataloc,
   oj2 <- oj2[order(oj2$frame, oj2$cell, oj2$num),]
   outlist$mesh <- oj2
 
-  return(outlist)
+  return(finish_import(outlist, "ObjectJ"))
 }
 
 
@@ -476,19 +475,6 @@ choosecolumns <- function(){
   return(unlist(columnamelist))
 }
 
-spotrExtractSpotsObjectJ <- function(SF){
-  nmax <- (ncol(SF)-4)/3
-  for(n in 1:nmax){
-    SN <- SF[,c("n", "len", "seq", "mirr", paste("type",n, sep=""), paste("pp",n,sep=""), paste("off",n, sep=""))]
-    colnames(SN) <- c("cell", "length", "spotorder", "mirr", "type", "l", "d")
-    if(n==1){Sframe <- SN}
-    if(n>1){
-      SN <-SN[!is.na(SN$L),]
-      Sframe <- rbind(Sframe,SN)}
-  }
-  Sframe <- Sframe[order(Sframe$cell, Sframe$L),]
-  return(Sframe)
-}
 
 
 #' @export
@@ -537,7 +523,7 @@ extr_Meshes <- function(dataloc, sep=",", turn=TRUE, mag, cellList=FALSE){
     meshL$mesh$max_um <- meshL$mesh$max.length * unlist(get(magnificationList, envir=magEnv)[mag])
     meshL$mesh$maxwum <- meshL$mesh$max.width * unlist(get(magnificationList, envir=magEnv)[mag])
   }
-  return(meshL)
+  return(finish_import(meshL, "Meshes"))
 }
 
 

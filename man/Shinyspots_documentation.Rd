@@ -25,7 +25,7 @@ van Raaphorst R*, Kjos M*, Veening JW (2017) Chromosome segregation drives divis
 
 }
 \author{
-Renske van Raaphorst<renske.vanraaphorst@unil.ch>
+Renske van Raaphorst<r.van.raaphorst@rug.nl>
 University of Lausanne
 }
 \note{

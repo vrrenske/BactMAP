@@ -38,57 +38,39 @@ extr_OuftiCellList <- function(matfile){
 
 #make seperate data frame of the mesh - combined with parts of the meshturn function
 extr_OuftiMat <- function(cellList){
-  for(n in 1:nrow(cellList)){
+  cells <- lapply(seq_len(nrow(cellList)), function(n){
     meshline <- as.data.frame(cellList$mesh[n])
-    if(nrow(meshline)>1){
-      colnames(meshline) <- c("x0", "y0", "x1", "y1")
-      cell <- cellList$cell[n]
-      meshline$cell <- cell
-      frame <- cellList$frame[n]
-      meshline$frame <- frame
-      meshline$num <- 0:(nrow(meshline)-1)
-      xdist <- meshline$x0 - meshline$x1
-      ydist <- meshline$y0 - meshline$y1
-      widths <- sqrt(xdist^2 + ydist^2)
-      max_width <- max(widths)
-      meshline$max.width <- max_width
-      for(z in 1:nrow(meshline)){
-        if(z==1){
-          meshline$length[z] <- 0
-          meshline$steplength[z] <- 0
-        }
-        if(z > 1){
-          xdistL0 <- meshline$x0[z]-meshline$x0[z-1]
-          ydistL0 <- meshline$y0[z]-meshline$y0[z-1]
-          distL0 <- sqrt(xdistL0^2 + ydistL0^2)
-          angL0 <- atan(ydistL0/xdistL0)
-          angd <- atan(ydist[z]/xdist[z])
-          anglength <- pi-abs(angL0)-abs(angd)
-          steplength <- sin(anglength)*distL0
-          meshline$steplength[z] <- steplength
-          meshline$length[z] <- sum(meshline$steplength[1:z])
-        }
-        if(z==max(meshline$num+1)){
-          angK <- atan(xdist[z-1]/ydist[z-1])
-          anglengthEnd <- (pi/2)-abs(angL0-abs(angK))
-          steplengthK <- sin(anglengthEnd)*distL0
-          meshline$steplength[z] <- steplengthK
-          meshline$length[z] <- sum(meshline$steplength[1:z])
-
-        }
-      }
-      meshline$max.length <- sum(meshline$steplength)
-      if(n==1){MESH <- meshline}
-      if(n>1){MESH <- rbind(MESH, meshline)}
-    }
-  }
+    if(nrow(meshline)<=1) return(NULL)
+    colnames(meshline) <- c("x0", "y0", "x1", "y1")
+    meshline$cell <- cellList$cell[n]
+    meshline$frame <- cellList$frame[n]
+    meshline$num <- 0:(nrow(meshline)-1)
+    xdist <- meshline$x0 - meshline$x1
+    ydist <- meshline$y0 - meshline$y1
+    meshline$max.width <- max(sqrt(xdist^2 + ydist^2))
+    # step along the length axis between consecutive mesh lines
+    z <- nrow(meshline)
+    xdistL0 <- diff(meshline$x0)
+    ydistL0 <- diff(meshline$y0)
+    distL0 <- sqrt(xdistL0^2 + ydistL0^2)
+    angL0 <- atan(ydistL0/xdistL0)
+    angd <- atan(ydist[-1]/xdist[-1])
+    steplength <- c(0, sin(pi-abs(angL0)-abs(angd))*distL0)
+    # last step: towards the pole
+    angK <- atan(xdist[z-1]/ydist[z-1])
+    steplength[z] <- sin((pi/2)-abs(angL0[z-1]-abs(angK)))*distL0[z-1]
+    meshline$length <- cumsum(steplength)
+    meshline$steplength <- steplength
+    meshline$max.length <- sum(steplength)
+    meshline
+  })
+  MESH <- do.call(rbind, cells)
   return(MESH)
 }
 
 extr_OuftiSpots <- function(cellList){
   spots <- cellList$spots
-  u <- 1
-  for(n in 1:length(spots)){
+  spottotal <- lapply(seq_along(spots), function(n){
     l <- spots[[n]][1]
     d <- spots[[n]][2]
     x <- spots[[n]][3]
@@ -97,17 +79,12 @@ extr_OuftiSpots <- function(cellList){
     adj_Rsquared <- spots[[n]][6]
     CI_xy <- spots[[n]][7]
     spotframe <- data.frame("l"=t(l[[1]]), "d"=t(d[[1]]), "x"=t(x[[1]]), "y"=t(y[[1]]), "position" = t(position[[1]]), "adj_Rsquared" = t(adj_Rsquared[[1]]), "CI_xy" =paste(CI_xy[[1]]))
-    if(nrow(spotframe)>0){
-      spotframe$frame <- cellList$frame[n]
-      spotframe$cell <- cellList$cell[n]
-      if(u!=1){
-        spottotal <- rbind(spottotal, spotframe)
-      }
-      else{spottotal <- spotframe
-      u <- u+1}
-    }
-  }
-  return(spottotal)
+    if(nrow(spotframe)==0) return(NULL)
+    spotframe$frame <- cellList$frame[n]
+    spotframe$cell <- cellList$cell[n]
+    spotframe
+  })
+  return(do.call(rbind, spottotal))
 }
 
 #' @export
@@ -236,6 +213,6 @@ extr_Oufti <- function(matfile, mag="No_PixelCorrection", phylo=FALSE, cellList=
   if(cellList==FALSE){
     outlist$cellList <-NULL
   }
-  return(outlist)
+  return(finish_import(outlist, "Oufti"))
 }
 

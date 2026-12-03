@@ -4,6 +4,7 @@
 #'@export
 
 objectInBox <- function(objectdata, meshdata, mag = "No_PixelCorrection"){
+  meshdata <- legacy_mesh(meshdata)
   pixel2um <- unlist(get(magnificationList, envir=magEnv)[mag])
   message("Matching Object with Cell..")
 

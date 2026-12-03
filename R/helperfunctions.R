@@ -119,10 +119,10 @@ getPixels2um <- function(){
 }
 
 
-
 ##merge spotfiles with only raw coordinates with mesh file with only raw data. add mesh length/width while on it.
 #' @export
 spotsInBox <- function(spotdata, meshdata, Xs = "x", Ys = "y", Xm = "X", Ym = "Y", meshInOutput=FALSE){
+  meshdata <- legacy_mesh(meshdata)
    #rewrite colnames if not the same as suggested
   if(Xs!="x"){
     colnames(spotdata)[colnames(spotdata)==Xs] <- "x"
@@ -136,254 +136,160 @@ spotsInBox <- function(spotdata, meshdata, Xs = "x", Ys = "y", Xm = "X", Ym = "Y
   if(Ym!="Y"){
     colnames(meshdata)[colnames(meshdata)==Ym] <- "Y"
   }
+  if("max_length"%in%colnames(meshdata)){
+    meshdata$max.length <- meshdata$max_length
+    meshdata$max_length <- NULL
+  }
 
-  if("max.width"%in%colnames(meshdata)==T){u <- 1}
-  if("max.width"%in%colnames(meshdata)==F){u<-2}
+  # cells in order: frames as they appear, cells as they appear within a frame
+  key <- cell_key(meshdata$frame, meshdata$cell)
+  meshdata <- meshdata[order(group_index(meshdata$frame), group_index(key)), , drop = FALSE]
+  key <- cell_key(meshdata$frame, meshdata$cell)
+  g <- group_index(key)
+  box <- group_boxes(meshdata$X, meshdata$Y, key)
 
-  if("length"%in%colnames(meshdata)==T){a <- 1}
-  if("length"%in%colnames(meshdata)==F){a<-2} #if length and max width are already defined, don't touch them.
+  #take length/width if not already defined
+  if(!"max.width"%in%colnames(meshdata)){
+    meshdata$max.width <- pmin(box$width, box$height)[g]
+  }
+  if(!"length"%in%colnames(meshdata)){
+    meshdata$max.length <- pmax(box$width, box$height)[g]
+  }
 
-  o <- lapply_progress(unique(meshdata$frame), function(x) lapply(unique(meshdata[meshdata$frame==x,]$cell), function(y) getSpotsInBox(meshp=meshdata[meshdata$frame==x&meshdata$cell==y,],
-                                                                                                                                spotdatap=spotdata[spotdata$frame==x,],
-                                                                                                                                u,
-                                                                                                                                a,
-                                                                                                                                returnMESH=meshInOutput)),
-                       label = "Matching spots to cells")
+  #rotate cells around the centre of their bounding box to lay them flat on the x axis
+  angle <- (-box$angle)*pi/180
+  rot <- rotate_xy(meshdata$X - box$x_mid[g], meshdata$Y - box$y_mid[g], angle[g])
+  meshdata$X_rot <- rot$x
+  meshdata$Y_rot <- rot$y
 
-  outs <- list()
-  outs$spots_relative <- do.call('rbind', lapply(o, function(x) do.call('rbind', lapply(x, function(y) y$REP))))
-  names(outs) <- c("spots_relative")
+  #find the spots inside each cell: only test spots of the same frame inside the cell's bounding box
+  rows <- split(seq_len(nrow(meshdata)), g)
+  spots_per_frame <- split(seq_len(nrow(spotdata)), as.character(spotdata$frame))
+  hits <- lapply(seq_along(rows), function(k){
+    i <- rows[[k]]
+    s <- spots_per_frame[[as.character(meshdata$frame[i[1]])]]
+    if(length(s)==0) return(NULL)
+    px <- meshdata$X[i]
+    py <- meshdata$Y[i]
+    s <- s[which(spotdata$x[s]>=min(px) & spotdata$x[s]<=max(px) & spotdata$y[s]>=min(py) & spotdata$y[s]<=max(py))]
+    if(length(s)==0) return(NULL)
+    s[point_in_polygon(spotdata$x[s], spotdata$y[s], px, py)==1]
+  })
+  spot_row <- unlist(hits)
+  cell_of_spot <- rep(seq_along(hits), lengths(hits))
+  first <- box$first[cell_of_spot]
 
+  #rotate spot points the same way as their cell
+  rot <- rotate_xy(spotdata$x[spot_row] - box$x_mid[cell_of_spot],
+                   spotdata$y[spot_row] - box$y_mid[cell_of_spot],
+                   angle[cell_of_spot])
+  pinps <- data.frame(x = spotdata$x[spot_row], y = spotdata$y[spot_row])
+  if("trajectory"%in%colnames(spotdata)){
+    for(n in intersect(c("trajectory", "displacement_sq", "trajectory_length"), colnames(spotdata))){
+      pinps[[n]] <- spotdata[[n]][spot_row]
+    }
+  }
+  pinps$pip <- rep(1L, length(spot_row))
+  pinps$l <- -rot$x
+  pinps$d <- -rot$y
+  pinps$max.width <- meshdata$max.width[first]
+  pinps$max.length <- meshdata$max.length[first]
+  pinps$cell <- meshdata$cell[first]
+  pinps$frame <- meshdata$frame[first]
+
+  outs <- list(spots_relative = pinps)
   if(meshInOutput==TRUE){
-    outs$mesh <-  do.call('rbind', lapply(o, function(x) do.call('rbind', lapply(x, function(y) y$MESH))))
-    names(outs) <- c("spots_relative", "mesh")
+    outs$mesh <- meshdata
   }
   return(outs) #return datasets as list of dataframes
 
 }
 
-getSpotsInBox <- function(meshp, spotdatap, u, a, returnMESH=FALSE){
-
-  box <- min_bbox(meshp$X, meshp$Y) #bounding box of cell
-  lengthwidth <- c(box$width, box$height)
-
-  if(u==2){
-    meshp$max.width <- min(lengthwidth)
-  }
-  if(a==2){
-    meshp$max.length <- max(lengthwidth) #take length/width if not already defined
-  }
-
-  pinps <- point_in_polygon(spotdatap$x, spotdatap$y, meshp$X,meshp$Y) #find spot/object coordinates inside cell
-  pinps <- data.frame("x"=spotdatap$x, "y"=spotdatap$y, "pip"=pinps)
-  if(nrow(pinps)>0){
-    pinps <- pinps[pinps$pip==1,]
-  }
-
-  pts <- data.frame(box$pts) #get midpoint of the bounding box + define median lines
-  shadowpts <- rbind(pts[2:4,], pts[1,])
-  distances <- (pts+shadowpts)/2 #coordinates of median lines
-
-  d1 <- data.frame(x = abs(distances$x-distances$x[1]), y =abs(distances$y-distances$y[1]))
-  d1$pointn <- 1:4
-  d1 <- d1[-1,]
-  d1$dist <- sqrt(d1$x^2+d1$y^2)
-
-  un <- data.frame(table(round(d1$dist, 5)))
-
-  partdist <- un$Var1[un$Freq==1]
-  partner <- d1$pointn[round(d1$dist,5)==partdist]
-  rest <- d1$pointn[round(d1$dist,5)!=partdist]
-
-  if(round(d1$dist[d1$pointn==partner],5)==round(min(lengthwidth),5)){
-    widthline <- distances[c(1,partner),]
-    lengthline <- distances[rest,]
-  }
-  if(round(d1$dist[d1$pointn==partner],5)==round(max(lengthwidth),5)){
-    widthline <- distances[rest,]
-    lengthline <- distances[c(1,partner),] #pick which line is length/width
-  }
-
-  mp <- c(mean(lengthline$x), mean(lengthline$y)) #midpoint
-  X_cor <- meshp$X-mp[1]
-  Y_cor <- meshp$Y-mp[2]
-  angle <- (-box$angle)*pi/180 #angle to lay cell flat on x axis
-
-  meshp$X_rot <- X_cor * cos(angle) - Y_cor * sin(angle)
-  meshp$Y_rot <- X_cor * sin(angle) + Y_cor * cos(angle) #rotate cell
-
-  if(nrow(pinps)>0){ #rotate spot/object points
-    Lc <- pinps$x-mp[1]
-    Dc <- pinps$y-mp[2]
-    pinps$l <- -(Lc*cos(angle)-Dc*sin(angle))
-    pinps$d <- -(Lc*sin(angle) +Dc*cos(angle))
-    pinps$max.width <- unique(meshp$max.width)
-    if("max_length"%in%colnames(meshp)){pinps$max.length <- unique(meshp$max_length)
-    mesh$max.length <- mesh$max_length
-    mesh$max_length <- NULL}
-    else{pinps$max.length <- unique(meshp$max.length)}
-    pinps$cell <- unique(meshp$cell)
-    pinps$frame <- unique(meshp$frame)
-  }
-  #if(i==min.i&&n==min.n){ #first data frame in dataset
-  #  if(nrow(pinps)>0){
-  #    REP <- pinps
-  #    }
-  #  Mfull <- meshp
-  #  }
-  if("trajectory"%in%colnames(spotdatap)==T){
-    pinps <- merge(spotdatap[,c("x", "y", "trajectory", "displacement_sq", "trajectory_length")], pinps)
-  }
-
-  if(returnMESH==TRUE){
-    return(list("REP" = pinps, "MESH" = meshp))
-  }
-  if(returnMESH==FALSE){
-    return(list("REP"=pinps))
-  }
-}
-
-
-getpointsaround <- function(datsaround, angle){
-  xlist <- c()
-  ylist <- c()
-  xlist[1] <- (datsaround$X_corRM)*cos(angle) - (datsaround$Y_corRM)*sin(angle)
-  xlist[2]<- (datsaround$X_corRM)*cos(angle) - (datsaround$Y_corRMa)*sin(angle)
-  xlist[3] <- (datsaround$X_corRMa)*cos(angle) - (datsaround$Y_corRMa)*sin(angle)
-  xlist[4] <- (datsaround$X_corRMa)*cos(angle) - (datsaround$Y_corRM)*sin(angle)
-
-  ylist[1] <- (datsaround$X_corRM)*sin(angle) + (datsaround$Y_corRM)*cos(angle)
-  ylist[2] <- (datsaround$X_corRM)*sin(angle) + (datsaround$Y_corRMa)*cos(angle)
-  ylist[3] <- (datsaround$X_corRMa)*sin(angle) + (datsaround$Y_corRMa)*cos(angle)
-  ylist[4] <- (datsaround$X_corRMa)*sin(angle) + (datsaround$Y_corRM)*cos(angle)
-
-  datforpoint <- data.frame(xt = xlist, yt=ylist, pointN=datsaround$pointN)
-  return(datforpoint)
-}
-
-turnraws <- function(rawdatafile, i, n, mp, angle){
-  rawr <- rawdatafile[rawdatafile$frame==i&rawdatafile$cell==n,]
-  X_corR <- rawr$x - mp[1]
-  Y_corR <- rawr$y - mp[2]
-  rawr$X_rot <- X_corR * cos(angle) - Y_corR * sin(angle)
-  rawr$Y_rot <- X_corR * sin(angle) + Y_corR * cos(angle)
-  rawr$pointN <- c(1:nrow(rawr))
-  datsaround <- data.frame(X_corRM = X_corR - 0.5, X_corRMa = X_corR + 0.5, Y_corRM = Y_corR - 0.5, Y_corRMa = Y_corR + 0.5, pointN = rawr$pointN)
-  datsaround <- lapply(1:nrow(datsaround), function(x) getpointsaround(datsaround[x,], angle))
-  datsaround <- do.call(rbind, datsaround)
-  rawr <- merge(rawr, datsaround)
-  return(rawr)
-}
-
-turncell <- function(MESHp, u, rawdatafile, a, n, i, ars){
-  box <- min_bbox(MESHp$X, MESHp$Y) #bounding box of cell
-  lengthwidth <- c(box$width, box$height)
-  if(ars==2){
-    MESHp$area <- polygon_area(MESHp$X, MESHp$Y)
-  }
-  if(u==2){
-    MESHp$max.width <- min(lengthwidth)
-  }
-  if(a==1){
-    MESHp$max.length <- max(lengthwidth) #take length/width if not already defined
-  }
-  pts <- data.frame(box$pts) #get midpoint of the bounding box + define median lines
-  shadowpts <- rbind(pts[2:4,], pts[1,])
-  distances <- (pts+shadowpts)/2 #coordinates of median lines
-
-  d1 <- data.frame(x = abs(distances$x-distances$x[1]), y =abs(distances$y-distances$y[1]))
-  d1$pointn <- 1:4
-  d1 <- d1[-1,]
-  d1$dist <- sqrt(d1$x^2+d1$y^2)
-
-  un <- data.frame(table(round(d1$dist, 5)))
-
-  if(un$Freq[1]==3){
-    d1 <- data.frame(x = abs(distances$x-distances$x[2]), y =abs(distances$y-distances$y[2]))
-    d1$pointn <- 1:4
-    d1 <- d1[d1$pointn!=2,]
-    d1$dist <- sqrt(d1$x^2+d1$y^2)
-    un <- data.frame(table(round(d1$dist, 5)))
-  }
-
-  partdist <- un$Var1[un$Freq==1]
-  partner <- d1$pointn[round(d1$dist,5)==partdist]
-  rest <- d1$pointn[round(d1$dist,5)!=partdist]
-
-  if(round(d1$dist[d1$pointn==partner],5)==round(min(lengthwidth),5)){
-      widthline <- distances[c(1,partner),]
-      lengthline <- distances[rest,]
-    }
-  if(round(d1$dist[d1$pointn==partner],5)==round(max(lengthwidth),5)){
-      widthline <- distances[rest,]
-      lengthline <- distances[c(1,partner),] #pick which line is length/width
-    }
-
-  mp <- c(mean(lengthline$x), mean(lengthline$y)) #midpoint
-  X_cor <- MESHp$X-mp[1]
-  Y_cor <- MESHp$Y-mp[2]
-  angle <- (180-box$angle)*pi/180 #angle to lay cell flat on x axis
-
-  MESHp$angle <- angle
-  MESHp$Xmid <- mp[1]
-  MESHp$Ymid <- mp[2]
-  MESHp$X_rot <- X_cor * cos(angle) - Y_cor * sin(angle)
-  MESHp$Y_rot <- X_cor * sin(angle) + Y_cor * cos(angle) #rotate cell
-  if(MESHp$Y_rot[[1]]>0){
-    MESHp$Y_rot <-  MESHp$X_rot * sin(pi) + MESHp$Y_rot * cos(pi)
-    MESHp$X_rot <- MESHp$X_rot * cos(pi) - MESHp$Y_rot * sin(pi)
-    MESHp$angle <- MESHp$angle - pi
-  }
-
-
-  if(!missing(rawdatafile)){
-    rawr <- turnraws(rawdatafile, i, n, mp, angle)
-    return(list(mesh=MESHp, rawdat=rawr))
-  }
-  if(missing(rawdatafile)){return(MESHp)}
-}
-
-
 meshTurn <- function(MESH, Xm="X", Ym="Y", rawdatafile){
   if(Xm!="X"){colnames(MESH)[colnames(MESH)==Xm] <- "X"}
   if(Ym!="Y"){colnames(MESH)[colnames(MESH)==Ym] <- "Y"}
 
-  if("max.width"%in%colnames(MESH)){u <- 1}else{u<-2}
-  if("max.length"%in%colnames(MESH)){a <- 2}else{a<-1}
-  if("area"%in%colnames(MESH)){ars <- 1}else{ars<-2}
   if("x0"%in%colnames(MESH)){
     MESH <- spotrXYMESH(MESH)
   }
-  if(!missing(rawdatafile)){
-    Rlist <- list()
+  has_width <- "max.width"%in%colnames(MESH)
+  has_length <- "max.length"%in%colnames(MESH)
+  has_area <- "area"%in%colnames(MESH)
+
+  # cells in order: frames as they appear, cells as they appear within a frame
+  key <- cell_key(MESH$frame, MESH$cell)
+  MESH <- MESH[order(group_index(MESH$frame), group_index(key)), , drop = FALSE]
+  key <- cell_key(MESH$frame, MESH$cell)
+  g <- group_index(key)
+  box <- group_boxes(MESH$X, MESH$Y, key, area = !has_area)
+
+  #if length, width and area are already defined, don't touch them.
+  if(!has_area){
+    MESH$area <- box$area[g]
   }
-  Mlist <- list()
-
-  #if length and max width are already defined, don't touch them.
-  for(i in cli::cli_progress_along(unique(MESH$frame), name = "Turning cells")){ #per frame
-    i <- unique(MESH$frame)[i]
-    M <- MESH[MESH$frame==i,]
-    if(!missing(rawdatafile)){
-      Mlistboth <- lapply(unique(M$cell), function(x) turncell(M[M$cell==x,], u, rawdatafile,a, x, i, ars=ars))
-      MlistF <- lapply(Mlistboth, function(x) x$mesh)
-      RlistF <- lapply(Mlistboth, function(x) x$rawdat)
-      Rlist[[i]] <- do.call(rbind, RlistF)
-    }
-    if(missing(rawdatafile)){
-      MlistF <- lapply(unique(M$cell), function(x)
-        return(turncell(M[M$cell==x,], u, a=a, n=x, i=i, ars=ars)))
-      }
-    Mlist[[i]] <- do.call(rbind,MlistF)
-
+  if(!has_width){
+    MESH$max.width <- pmin(box$width, box$height)[g]
+  }
+  if(!has_length){
+    MESH$max.length <- pmax(box$width, box$height)[g]
   }
 
-  Mfull <- do.call(rbind, Mlist)
+  #rotate around the centre of the bounding box to lay the cell flat on the x axis
+  angle <- (180-box$angle)*pi/180
+  xc <- MESH$X - box$x_mid[g]
+  yc <- MESH$Y - box$y_mid[g]
+  rot <- rotate_xy(xc, yc, angle[g])
+  #turn the cell half a round when its first outline point ends up above the x axis
+  flip <- rot$y[box$first] > 0
+  MESH$angle <- (angle - pi*flip)[g]
+  MESH$Xmid <- box$x_mid[g]
+  MESH$Ymid <- box$y_mid[g]
+  MESH$X_rot <- ifelse(flip[g], -rot$x, rot$x)
+  MESH$Y_rot <- ifelse(flip[g], -rot$y, rot$y)
+
   if(missing(rawdatafile)){
-    return(Mfull) #return datasets as list of dataframes
-  }else{
-    rawdata_turned <- do.call(rbind, Rlist)
-    rawdata_turned <- merge(rawdata_turned, unique(Mfull[,c("cell", "frame", "max.length", "max.width", "area")]))
-    return(list(mesh = Mfull, rawdata_turned = rawdata_turned))}
+    return(MESH)
+  }
+  rawdata_turned <- turnraws(rawdatafile, MESH, key, box, angle)
+  return(list(mesh = MESH, rawdata_turned = rawdata_turned))
+}
+
+# Rotate the pixels belonging to each cell with the same (unflipped) angle as the
+# cell outline, and add the 4 rotated pixel corners (xt, yt; one row per corner).
+turnraws <- function(rawdatafile, MESH, key, box, angle){
+  rkey <- cell_key(rawdatafile$frame, rawdatafile$cell)
+  gr <- match(rkey, unique(key))
+  keep <- which(!is.na(gr))
+  keep <- keep[order(gr[keep])]
+  rawr <- rawdatafile[keep, , drop = FALSE]
+  gr <- gr[keep]
+
+  xc <- rawr$x - box$x_mid[gr]
+  yc <- rawr$y - box$y_mid[gr]
+  rot <- rotate_xy(xc, yc, angle[gr])
+  rawr$X_rot <- rot$x
+  rawr$Y_rot <- rot$y
+  rawr$pointN <- sequence(tabulate(gr, nbins = nrow(box)))
+
+  # one row per pixel corner
+  i <- rep(seq_len(nrow(rawr)), each = 4)
+  corners <- rotate_xy(xc[i] + c(-0.5, -0.5, 0.5, 0.5),
+                       yc[i] + c(-0.5, 0.5, 0.5, -0.5),
+                       angle[gr][i])
+  out <- rawr[i, , drop = FALSE]
+  out$xt <- corners$x
+  out$yt <- corners$y
+
+  # add the cell dimensions
+  first <- box$first[gr][i]
+  for(n in c("max.length", "max.width", "area")){
+    out[[n]] <- MESH[[n]][first]
+  }
+  front <- intersect(c("frame", "cell", "pointN"), colnames(out))
+  out <- out[, c(front, setdiff(colnames(out), front)), drop = FALSE]
+  out <- out[order(out$frame, out$cell, out$pointN), , drop = FALSE]
+  rownames(out) <- NULL
+  return(out)
 }
 
 spotrXYMESH <- function(MESH, x_1="x1", y_1="y1",x_0="x0", y_0="y0" ){
@@ -395,20 +301,14 @@ spotrXYMESH <- function(MESH, x_1="x1", y_1="y1",x_0="x0", y_0="y0" ){
   MESH0$xy <- 0
   colnames(MESH1) <- gsub("1", "", colnames(MESH1))
   colnames(MESH0) <- gsub("0", "", colnames(MESH0))
-  ##need to fix lapply function - check dapply? mapply? otherwise first make list of each row.
-  MESH1$cf <- paste(MESH1$cell, MESH1$frame, sep="_")
-  MESH1 <- do.call('rbind', lapply(unique(MESH1$cf), function(x) mesh1Fun(MESH1[MESH1$cf==x,])))
-  MESH1$cf <- NULL
+  #second side of the cell: number the points backwards, after the first side
+  maxnum <- stats::ave(MESH1$num, MESH1$cell, MESH1$frame, FUN = function(v) max(v, na.rm=TRUE))
+  MESH1$num <- 1 + maxnum*2 - MESH1$num
   MESH <- merge(MESH0, MESH1, all=T)
   colnames(MESH)[colnames(MESH)=="x"] <- "X"
   colnames(MESH)[colnames(MESH)=="y"] <- "Y"
   MESH <- MESH[order(MESH$frame, MESH$cell, MESH$num),]
   return(MESH)
-}
-
-mesh1Fun <- function(MESH1){
-  MESH1$num <- 1 + max(MESH1$num, na.rm=T)*2 - MESH1$num
-  return(MESH1)
 }
 
 mergeframes <- function(REP, MESH, mag="No_PixelCorrection", cutoff=T, maxfactor=2, minfactor=0.5, remOut=T, ouf=F){
@@ -463,16 +363,14 @@ spotMR <- function(dat){
     dat$spot[is.na(dat$spot)] <- 0
   }else{
     dat <-dat[order(dat$frame, dat$cell,dat$max.length),]
-    dat$spot <- 1
-    for(n in 1:(nrow(dat)-1)){
-      if(dat$max.length[n+1]==dat$max.length[n]){
-        dat$spot[n+1] <- dat$spot[n] + 1
-      } }
+    #number the spots of a cell: consecutive rows with the same cell length
+    dat$spot <- sequence(rle(dat$max.length)$lengths)
     dat$spot[is.na(dat$spot)] <- 0 }
   if("totalspot"%in%colnames(dat)){
     dat$totalspot[is.na(dat$totalspot)] <- 0
   }else{dat$cellframe <- paste(dat$cell, dat$frame, sep=".")
-  spotn <- data.frame(cellframe = unique(dat$cellframe), totalspot = unlist(lapply(unique(dat$cellframe), function(x)max(dat$spot[dat$cellframe==x]))))
+  totals <- tapply(dat$spot, dat$cellframe, max)
+  spotn <- data.frame(cellframe = unique(dat$cellframe), totalspot = as.vector(totals[unique(dat$cellframe)]))
   dat <- merge(dat, spotn)
   }
   return(dat)
@@ -480,17 +378,14 @@ spotMR <- function(dat){
 
 centrefun <- function(dat, xie="ob_x", yie="ob_y"){
   dat <- dat[!is.na(dat$ob_x),]
-  dat$centre_x <- NA
-  dat$centre_y <- NA
-  dat <- do.call('rbind', lapply_progress(unique(dat$obID), function(x) takeObjectCentre(dat[dat$obID==x,], xie, yie),
-                                          label = "Finding object centres"))
-  return(dat)
-}
-
-takeObjectCentre <- function(dat, xie, yie){
-  cen <- min_circle_centre(dat[[xie]], dat[[yie]])
-  dat$centre_x <- cen[1]
-  dat$centre_y <- cen[2]
+  #objects in order of appearance; centre of the smallest circle around each object
+  g <- group_index(dat$obID)
+  dat <- dat[order(g), , drop = FALSE]
+  g <- sort(g)
+  idx <- split(seq_len(nrow(dat)), g)
+  cen <- vapply(idx, function(i) min_circle_centre(dat[[xie]][i], dat[[yie]][i]), numeric(2))
+  dat$centre_x <- cen[1, g]
+  dat$centre_y <- cen[2, g]
   return(dat)
 }
 

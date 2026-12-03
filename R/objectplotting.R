@@ -5,6 +5,13 @@
 
 #' @export
 plotObjects <- function(obdat, meshdat, groups=1, cellcolor="black", objectcolor="green", transparency=0.1, getdata=FALSE){
+  #a bactmap object holds both the objects and the cell outlines
+  if(!missing(obdat) && inherits(obdat, "bactmap")){
+    bm <- unpack_bactmap(obdat)
+    if(is.null(bm$object_relative)) stop("This bactmap object has no objects inside cells.")
+    obdat <- bm$object_relative
+    if(missing(meshdat)) meshdat <- bm$mesh
+  }
   if(getdata==TRUE){outlist <- list()}
 
   if(groups>1){

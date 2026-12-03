@@ -23,6 +23,10 @@ baseline_dir <- function() {
 
 MAG <- "100x_DVMolgen"
 
+# The regression scenarios compare against the old list format of the import
+# functions (the new bactmap objects are tested in test-bactmap.R).
+options(bactMAP.output = "legacy")
+
 quietly <- function(expr) suppressWarnings(suppressMessages(expr))
 
 # computed data of every layer of a ggplot (independent of how aes were written)
