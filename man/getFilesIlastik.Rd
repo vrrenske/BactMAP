@@ -5,17 +5,19 @@
 Reads the object prediction masks (TIFF) and object tables (CSV) exported by Ilastik's object classification workflow and converts them to a bactMAP mesh data frame.
 }
 \usage{
-getFilesIlastik(directory, name_classes = c("attack", "inside"),
+getFilesIlastik(directory, name_classes = NULL,
                 smoothing = TRUE, mag = "No_PixelCorrection")
 }
 \arguments{
-  \item{directory}{Folder containing the files Ilastik exported, with their default names (\code{"*_Object Predictions.tiff"} and \code{"*_table.csv"}). Defaults to the working directory.}
-  \item{name_classes}{Names of the predicted classes, in the order of their values in the masks.}
+  \item{directory}{Folder containing the files Ilastik exported, with their default names: each \code{"<name>_Object Predictions.tiff"} (a single image or a stack) with its \code{"<name>_table.csv"}. Other files are ignored. Defaults to the working directory.}
+  \item{name_classes}{New names for the predicted classes, in the order of the \code{Probability of ...} columns of the table. By default the class names from the table are used.}
   \item{smoothing}{If \code{TRUE}, the outlines are smoothed with \code{smoothr::smooth()}.}
   \item{mag}{Name of the pixel to micron conversion factor (see \code{\link{addPixels2um}}).}
 }
 \details{
-Needs the packages tiff, terra and deldir (and smoothr when \code{smoothing = TRUE}). Images are assumed to be square. Holes inside a mask are ignored.
+Needs the packages terra and deldir (and smoothr when \code{smoothing = TRUE}). Each page of a stack is a frame (the \code{timestep} in the table); the frames of several stacks are numbered one after the other.
+
+Each outline is linked to the object in the table whose centre lies inside it, and takes its class from the table. Outlines without an object (fragments Ilastik filtered out) are left out, with a message. Holes inside a mask are ignored.
 }
 \value{
 A \code{bactmap} object (see \code{\link{new_bactmap}}) with the tables \code{cells}, \code{outlines},

@@ -13,6 +13,20 @@
 * `bm_bind()` combines bactmap objects, with an optional `condition` / `channel` per object; `combineDataframes()` does the same when given bactmap objects.
 * Cells without spots now have `totalspot = 0` (was 1) after a round trip through `as_legacy()`.
 
+#### Importers tested on real data
+
+* `extr_Oufti()` reads MicrobeTracker `.mat` files (a cell list per frame) as well as Oufti ones. MATLAB v7.3 (HDF5) files, which Oufti uses for large data sets, give a clear error that suggests the CSV export. `mean.signal` / `sd.signal` were never computed from `signal1`; they now are.
+* `getFilesIlastik()`:
+  * reads multi-page TIFF stacks, one frame per page (using the table's `timestep`), and several stacks in one folder;
+  * pairs each `<name>_Object Predictions.tif(f)` with its own `<name>_table.csv`, and ignores other files (e.g. the `.h5` export);
+  * takes the class of each object from the table. The mask values were assumed to be classes, which is not true for every export: in the test data all objects of the second class were lost. `name_classes` now defaults to the class names in the table, and renames them when given;
+  * links an outline to the object whose centre lies inside it (was: whose bounding box held the outline's mean point). On a real 11-frame stack this keeps 3588 instead of 2800 of 3794 objects;
+  * `area_um` is now in µm² (was multiplied by the pixel size once);
+  * no longer needs the tiff package, and no longer stops on small or irregular objects for which the midline cannot be fitted.
+* `extr_Morphometrics()` explains that a file has no fitted contours (older Morphometrics versions save only `Xperim`/`Yperim`) instead of failing with a data frame error.
+* `extr_Morphometrics()`: when the file has no `length`, the cell length is the long side of the contour's minimal bounding box (as the width already was). It was the straight distance between Morphometrics' two pole points, which made about 10% of round cells wider than long.
+* Removed two filters that left cells out without telling: `extr_Oufti()` (CSV) dropped the shortest 2% of the cells, and `getFilesIlastik()` dropped objects with a midline over 3 times the median length (in the test data 202 objects, 19% of one class).
+
 #### Faster processing
 
 * Turning cells (`meshTurn()`), finding spots in cells (`spotsInBox()`), object centres and pixel rotation are vectorised: the bounding box is computed once per cell, and the rotation for all rows at once. On the DnaX example `meshTurn()` and `spotsInBox()` are 3-4x faster; rotating raw image pixels is about 50x faster.

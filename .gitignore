@@ -5,3 +5,9 @@ inst/doc
 doc
 Meta
 Rplots.pdf
+
+# real-data test fixtures (unpublished data) and the script that cuts them from local files
+tests/testthat/fixtures/oufti_objects.csv
+tests/testthat/fixtures/ilastik/
+tests/testthat/fixtures/supersegger/
+data-raw/make_real_fixtures.R

@@ -13,7 +13,7 @@
 
 extr_Morphometrics_cellList <- function(morphpath){
   need_pkgs("R.matlab", "to read Morphometrics .mat files")
-  morphdata <- R.matlab::readMat(morphpath)
+  morphdata <- read_mat(morphpath)
   framenum <- 2*(1:(length(morphdata$frame)/2))
   cellList <- lapply(framenum, function(u){
     cellListf <- data.frame(t(data.frame(morphdata$frame[u])))
@@ -32,12 +32,11 @@ spotrExtractMorphMESH <- function(cellList){
 
   if("length"%in%colnames(cellList)!=T){
       MESH <- do.call('rbind', lapply(c(1:nrow(cellList)), function(x) extrMorphCell(cellList[x,], l=FALSE) ))
-      M1 <- MESH[MESH$numpoint==MESH$pole1,]
-      M2 <- MESH[MESH$numpoint==MESH$pole2,]
-      M1 <- M1[order(M1$cell,M1$frame),]
-      M2 <- M2[order(M2$cell, M2$frame),]
-      M1$max.length <- sqrt((M1$X-M2$X)^2+(M1$Y-M2$Y)^2)
-      MESH <- merge(MESH, M1[,c("cell", "frame", "max.length")])
+      # length = long side of the minimal bounding box of the contour (the straight distance
+      # between Morphometrics' pole points is unreliable, especially for round cells)
+      key <- cell_key(MESH$frame, MESH$cell)
+      box <- group_boxes(MESH$X, MESH$Y, key)
+      MESH$max.length <- pmax(box$width, box$height)[group_index(key)]
   }else{MESH <- do.call('rbind', lapply(c(1:nrow(cellList)), function(x) extrMorphCell(cellList[x,], l=TRUE)))}
   return(MESH)
 
@@ -62,6 +61,11 @@ extrMorphCell <- function(cell, l = TRUE){
 #' @export
 extr_Morphometrics <- function(morphpath, mag, turncells = TRUE, cellList=FALSE){
   C <- extr_Morphometrics_cellList(morphpath)
+  needed <- c("Xcont", "Ycont", "pole1", "pole2")
+  if (!all(needed %in% colnames(C))) {
+    cli::cli_abort(c("{.file {basename(morphpath)}} has no fitted cell contours (fields {.field {setdiff(needed, colnames(C))}} are missing).",
+                     i = "Only the perimeters ({.field Xperim}/{.field Yperim}) are saved. Newer Morphometrics versions add the contour fit and poles; re-run the segmentation with one of those."))
+  }
   M <- spotrExtractMorphMESH(C)
   listM <- list()
   if(cellList==TRUE){

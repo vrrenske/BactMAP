@@ -71,8 +71,7 @@ sprOuftimesh <- function(cellList){
     dat
   })
   MESH <- do.call(rbind, rev(cells))
-  minPointTwo <- stats::quantile(MESH$max.length, probs=seq(0, 0.02, 0.02))[[2]]
-  return(MESH[MESH$max.length>minPointTwo,])
+  return(MESH)
 }
 
 

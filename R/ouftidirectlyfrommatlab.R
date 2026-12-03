@@ -13,15 +13,24 @@
 ##extract cellList as a data frame with lists of data for the mesh, spots, etc.
 extr_OuftiCellList <- function(matfile){
   need_pkgs("R.matlab", "to read Oufti .mat files")
-  matlist <- R.matlab::readMat(matfile)
-  matcellList <- matlist$cellList[[1]]
-  matcelnums <- matlist$cellList[[2]]
+  matlist <- read_mat(matfile, "Export the data from Oufti as .csv instead and give that file to {.fn extr_Oufti}.")
+  if (is.null(matlist$cellList)) stop("No 'cellList' found in ", matfile, ". Is this an Oufti or MicrobeTracker file?")
+  if (is_oufti_celllist(matlist$cellList)) {
+    # Oufti: struct with fields meshData (cells per frame) and cellId
+    matcellList <- matlist$cellList[[1]]
+    matcelnums <- matlist$cellList[[2]]
+  } else {
+    # MicrobeTracker: one list of cells per frame; the cell number is the position
+    matcellList <- matlist$cellList
+    matcelnums <- NULL
+  }
   cellList <- list()
   for(n in 1:length(matcellList)){
     cellListN <- list()
     if(length(matcellList[[n]][[1]])!=0){
       for(y in 1:length(matcellList[[n]][[1]])){
-        cell <- matcelnums[[n]][[1]][[y]]
+        if (length(matcellList[[n]][[1]][[y]]) == 0 || length(matcellList[[n]][[1]][[y]][[1]]) == 0) next # removed cell
+        cell <- if (is.null(matcelnums)) y else matcelnums[[n]][[1]][[y]]
         celldatas <- as.data.frame(matcellList[[n]][[1]][[y]][[1]])
         celldatas <- as.data.frame(t(celldatas))
         celldatas$cell <- cell
@@ -34,6 +43,15 @@ extr_OuftiCellList <- function(matfile){
   }
   cellList <- rbind_fill(cellList)
   return(cellList)
+}
+
+# Oufti saves cellList as a struct with fields meshData and cellId;
+# MicrobeTracker as a cell array with one element per frame.
+is_oufti_celllist <- function(cl) {
+  fields <- dimnames(cl)[[1]]
+  if (!is.null(fields)) return("meshData" %in% fields)
+  # no field names: in Oufti the second element holds numeric cell IDs
+  length(cl) == 2 && length(cl[[2]]) > 0 && length(cl[[2]][[1]]) > 0 && is.numeric(cl[[2]][[1]][[1]])
 }
 
 #make seperate data frame of the mesh - combined with parts of the meshturn function
@@ -114,7 +132,7 @@ extr_Oufti <- function(matfile, mag="No_PixelCorrection", phylo=FALSE, cellList=
   }
   ##turn meshes to one x/y column
   if("signal1"%in%colnames(outlist$cellList)){
-    if(length(unique(outlist$signal1))>1){
+    if(length(unique(outlist$cellList$signal1))>1){
       outlist$cellList$mean.signal <- unlist(lapply(outlist$cellList$signal1, function(x) mean(x)))
       outlist$cellList$sd.signal <- unlist(lapply(outlist$cellList$signal1, function(x) stats::sd(x)))
     }
@@ -128,7 +146,7 @@ extr_Oufti <- function(matfile, mag="No_PixelCorrection", phylo=FALSE, cellList=
   Mesh$Xrot_micron <- Mesh$X_rot*outlist$pixel2um
   Mesh$Yrot_micron <- Mesh$Y_rot*outlist$pixel2um
   if("signal1"%in%colnames(outlist$cellList)){
-    if(length(unique(outlist$signal1))>1){
+    if(length(unique(outlist$cellList$signal1))>1){
       Mesh <- merge(Mesh, outlist$cellList[,c("cell", "frame", "mean.signal", "sd.signal")])
       meansignalList <- unique(Mesh[,c("cell", "frame", "max.width", "maxwum", "max.length", "max_um", "mean.signal", "sd.signal")])
       outlist$meansignalList <- meansignalList

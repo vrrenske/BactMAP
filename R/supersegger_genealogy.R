@@ -9,7 +9,7 @@
 #' @export
 extr_SuperSeggerClist <- function(matfile, trim.orphans=TRUE, cellList=FALSE){
   need_pkgs(c("R.matlab", "igraph", "ape"), "to read SuperSegger clist files and build genealogies")
-  clist <- R.matlab::readMat(matfile)
+  clist <- read_mat(matfile)
   datasegger <- as.data.frame(clist$data)
   colnames(datasegger) <- unlist(clist$def)
   out <- list()

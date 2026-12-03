@@ -9,6 +9,8 @@
 #
 # Exceptions: one_per_cell and create_plot_list failed with the original code
 # under current dplyr/ggplot2, so their baseline was recorded after the fix.
+# extr_oufti was re-recorded after removing the filter that left out the
+# shortest 2% of the cells (one cell of the fixture).
 
 pkgload::load_all(".", quiet = TRUE)
 source(file.path("tests", "testthat", "helper-scenarios.R"))
