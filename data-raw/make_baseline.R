@@ -11,6 +11,11 @@
 # under current dplyr/ggplot2, so their baseline was recorded after the fix.
 # extr_oufti was re-recorded after removing the filter that left out the
 # shortest 2% of the cells (one cell of the fixture).
+# The MicrobeJ fixtures were corrected to micron (as MicrobeJ exports them; they
+# held pixels), after which extr_microbej, extr_microbej_contours_only,
+# create_plot_list, plot_overlay and plot_tracks were re-recorded. The results
+# equal the old ones divided by the pixel size, except max.width/maxwum, which
+# the old code did not rescale with the contours (a bug).
 
 pkgload::load_all(".", quiet = TRUE)
 source(file.path("tests", "testthat", "helper-scenarios.R"))

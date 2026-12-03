@@ -85,12 +85,8 @@ addColumn <- function(datframe, value, name){
 }
 
 returnCommonColumn <- function(datframelist){
-  colnameslist <- lapply(datframelist, function(x) colnames(x))
-  for(n in 2:length(datframelist)){
-   colnameslist[[1]] <- colnameslist[[1]][colnameslist[[1]]%in%colnameslist[[n]]]
-  }
-  datframelist <- lapply(datframelist, function(x) x[,colnameslist[[1]]])
-  return(datframelist)
+  common <- Reduce(intersect, lapply(datframelist, colnames)) # also for a list of one
+  lapply(datframelist, function(x) x[, common, drop = FALSE])
 }
 #2. plotoverlay(combinedanalyses, by=c("condition", "color" or "both)), type= length/width/projection, quantiles=n)
 #'@export
@@ -217,13 +213,13 @@ plotOverlay <- function(meshdata,
     }
   }
     if(missing(meshdata)==T&missing(spotdata)==T){
-      if(missing(objectdata==T)){stop("No data input found.")}
+      if(missing(objectdata)){stop("No data input found.")}
       onlycells <- unique(objectdata[,collist])
     }
 
 
   onlycells <- onlycells %>%
-    dplyr::arrange(quantiles_by) %>%
+    dplyr::arrange(.data[[quantiles_by]]) %>%
     dplyr::mutate(number = dplyr::row_number(.data[[quantiles_by]]))
 
   if(quantiles>1&equal_groups==TRUE){
@@ -232,7 +228,7 @@ plotOverlay <- function(meshdata,
   }else{
     if(quantiles>1&equal_groups==FALSE){
       onlycells <- onlycells %>%
-        dplyr::mutate(quantiles = dplyr::ntile(x=quantiles_by, quantiles))
+        dplyr::mutate(quantiles = as.integer(cut(.data[[quantiles_by]], quantiles))) # bins of equal width
     }
   }
 

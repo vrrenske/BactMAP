@@ -341,6 +341,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   }
 
   #################add meshdata data###############################################################################################
+  p2um <- as.numeric(get(magnificationList, envir=magEnv)[mag])
   if(!missing(meshdata)){
 
     if("X_rot"%in%colnames(meshdata)!=T){
@@ -349,7 +350,6 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
       meshdata <- meshTurn(meshdata, Xm, Ym)
       message("Finished turning the cells")
     }
-    p2um <- as.numeric(get(magnificationList, envir=magEnv)[mag])
     if("max_um"%in%colnames(meshdata)!=T){
       meshdata$max_um <- meshdata$max.length*p2um
       meshdata$maxwum <- meshdata$max.width*p2um
@@ -404,19 +404,28 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   pall <- heatmap(pall, mppall, colc, viridis)
 
 
-  if(nrow(unique(meshdata[,c("cell", "frame", "max.length")][meshdata$max.length==max(meshdata$max.length),]))< 12){
-    meantotal <- superfun(meshdata, 12, p2um)
+  if(!missing(meshdata)){
+    if(nrow(unique(meshdata[,c("cell", "frame", "max.length")][meshdata$max.length==max(meshdata$max.length),]))< 12){
+      meantotal <- superfun(meshdata, 12, p2um)
+    }
+    if(nrow(unique(meshdata[,c("cell", "frame", "max.length")][meshdata$max.length==max(meshdata$max.length),]))> 11){
+      meantotal <- superfun(meshdata, round(nrow(unique(meshdata[,c("cell", "frame", "max.length")][meshdata$max.length==min(meshdata$max.length),])), digits=0), p2um)
+    }
+    xlim_all <- max(meantotal$x)*1.2
+    ylim_all <- max(meantotal$y)*1.2
+    pall <- coplot(pall, xlim_all, ylim_all, u = colc[[1]])
+    pall <- pall + ggplot2::geom_path(data=meantotal, ggplot2::aes(x = .data[["x"]], y = .data[["y"]]), colour=lineColor)
+  }else{
+    # no outlines: scale the plot to the mean cell size, as for the groups
+    xlim_all <- mean(MR$max.length)*1.2
+    ylim_all <- mean(MR$max.width)*1.2
+    pall <- coplot(pall, xlim_all, ylim_all, u = colc[[1]])
   }
-  if(nrow(unique(meshdata[,c("cell", "frame", "max.length")][meshdata$max.length==max(meshdata$max.length),]))> 11){
-    meantotal <- superfun(meshdata, round(nrow(unique(meshdata[,c("cell", "frame", "max.length")][meshdata$max.length==min(meshdata$max.length),])), digits=0), p2um)
-  }
-  pall <- coplot(pall,max(meantotal$x)*1.2, max(meantotal$y)*1.2, u = colc[[1]])
-  pall <- pall + ggplot2::geom_path(data=meantotal, ggplot2::aes(x = .data[["x"]], y = .data[["y"]]), colour=lineColor)
   if(AllPlot==F){
     u$plottotal <- pall
   }
   if(AllPlot==T){
-    pall_all <- suppressMessages(allplot(pall, MR, max(meantotal$x)*1.2, max(meantotal$y)*1.2, histfill=colc[[1]]))
+    pall_all <- suppressMessages(allplot(pall, MR, xlim_all, ylim_all, histfill=colc[[1]]))
     u$plottotal <- pall_all
 
   }

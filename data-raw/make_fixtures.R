@@ -105,17 +105,17 @@ utils::write.csv(objects, file.path(out, "objects.csv"), row.names = FALSE)
 mj_mesh <- data.frame(
   NAME.id  = paste0("b", mesh$cell, "_f", mesh$frame),
   POSITION = mesh$frame,
-  COORD.x  = mesh$X,
-  COORD.y  = mesh$Y,
+  COORD.x  = round(mesh$X * 0.06455, 6), # MicrobeJ exports positions in micron
+  COORD.y  = round(mesh$Y * 0.06455, 6),
   INDEX    = seq_len(nrow(mesh))
 )
 utils::write.csv(mj_mesh, file.path(out, "microbej_contours.csv"), row.names = FALSE)
 
-# MicrobeJ "maxima" export: trailing comma on every line, values in pixels
+# MicrobeJ "maxima" export: trailing comma on every line, positions in micron
 mj_spots <- spots[1:(nrow(spots) - 4), ]
 lines <- c(
   "NAME,LOCATION.x,LOCATION.y,PARENT,POSITION,",
-  sprintf("m%d,%.4f,%.4f,b0,%d,", seq_len(nrow(mj_spots)), mj_spots$x, mj_spots$y, mj_spots$frame)
+  sprintf("m%d,%.6f,%.6f,b0,%d,", seq_len(nrow(mj_spots)), mj_spots$x * 0.06455, mj_spots$y * 0.06455, mj_spots$frame)
 )
 writeLines(lines, file.path(out, "microbej_maxima.csv"))
 

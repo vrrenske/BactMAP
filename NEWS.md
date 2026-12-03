@@ -27,6 +27,24 @@
 * `extr_Morphometrics()`: when the file has no `length`, the cell length is the long side of the contour's minimal bounding box (as the width already was). It was the straight distance between Morphometrics' two pole points, which made about 10% of round cells wider than long.
 * Removed two filters that left cells out without telling: `extr_Oufti()` (CSV) dropped the shortest 2% of the cells, and `getFilesIlastik()` dropped objects with a midline over 3 times the median length (in the test data 202 objects, 19% of one class).
 
+#### Bug fixes
+
+* Spots and objects outside a cell's width are now left out of `spots_relative` / `object_relative`. The filter compared the distance from the midline (in µm) with half the width in pixels, so it hardly ever removed anything; and it checked `Lmid` instead of `Dum` for missing values, which could add empty rows.
+* `extr_MicrobeJ()`:
+  * when contours are found to be in µm and are converted to pixels, the cell length and width are converted with them. The width stayed in µm, so `maxwum` was about 15x too small;
+  * the spot table keeps the `cellID` (MicrobeJ's `PARENT`); it was always dropped. Spots whose parent is not a contour name are kept;
+  * several spot or object files at once (a `list()` of paths) work: the spot files were read with the separator as pixel size and stored under the wrong name; the object files were read and then overwritten by the first.
+* `extr_ObjectJ()`: the GFP columns of chains are kept when they have values (a misplaced bracket made the check always true).
+* `extr_Oufti(phylo = TRUE)`: no longer fails on `spot_mesh[,,...]`, no longer replaces the genealogy with the spot table, keeps cells without spots, and works when there are no spots.
+* `orientCells()`:
+  * works (it failed on `"l" %>% colnames(...)` and on `missing()` of a local variable);
+  * turns each cell to the side most of its spots are on, as documented (it only turned cells with all spots on one side);
+  * no longer repeats the cell outline rows once per spot.
+* `plotOverlay()`: `equal_groups = FALSE` makes bins of equal width as documented (all cells ended up in one group); object data alone works.
+* `createPlotList()` works without `meshdata`.
+* `bactKymo()` and the other image plots accept a vector of cell numbers in `cells` (`if (cells != "all")` is an error for vectors in R >= 4.2).
+* `combineDataframes()` works with a list of one data frame.
+
 #### Faster processing
 
 * Turning cells (`meshTurn()`), finding spots in cells (`spotsInBox()`), object centres and pixel rotation are vectorised: the bounding box is computed once per cell, and the rotation for all rows at once. On the DnaX example `meshTurn()` and `spotsInBox()` are 3-4x faster; rotating raw image pixels is about 50x faster.

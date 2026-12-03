@@ -453,8 +453,9 @@ LimDum <- function(MR, pix2um, remOut=T, ouf=F){
   MR$max_um <- MR$max.length*pix2um
   MR$maxwum <- MR$max.width*pix2um
   if(remOut==T){
-    MR <- MR[abs(MR$Lmid)<MR$pole2|is.na(MR$Lmid),]
-    MR <- MR[abs(MR$Dum)<(MR$max.width/2)|is.na(MR$Lmid),]
+    # leave out spots outside the cell's length or width (both in micron here)
+    MR <- MR[is.na(MR$Lmid) | abs(MR$Lmid) < MR$pole2, , drop = FALSE]
+    MR <- MR[is.na(MR$Dum) | abs(MR$Dum) < MR$maxwum/2, , drop = FALSE]
   }
   return(MR)
 }
@@ -495,7 +496,7 @@ orientCells <- function(dataTurn, cellData, removeNonOriented = FALSE){
     if(!"l"%in%colnames(dataTurn)){
       stop("No relative localizations found in the 'dataTurn' input. Please use a dataframe with relative spot or object locatizations.")
     }
-    if("l"%>%colnames(dataTurn)){
+    if("l"%in%colnames(dataTurn)){
       #rename l & d
       dataTurn <- dataTurn %>%
         dplyr::rename(Lmid = "l", Dum = "d")
@@ -519,19 +520,20 @@ orientCells <- function(dataTurn, cellData, removeNonOriented = FALSE){
     dataSmall <- dataTurn %>%
       dplyr::distinct(.data$frame, .data$cell, .data$spot, .data$pol) %>%
       dplyr::group_by(.data$frame, .data$cell) %>%
-      dplyr::mutate(pol = mean(.data$pol)) %>%
-      dplyr::mutate(pol = dplyr::if_else(.data$pol==-1|.data$pol==1, .data$pol, 0, 0))
+      dplyr::mutate(pol = sign(sum(.data$pol))) %>% # the side most spots are on; 0 for a tie
+      dplyr::ungroup()
     dataTurn <- dataTurn %>%
       dplyr::select(-"pol") %>%
-      dplyr::left_join(dataSmall)
+      dplyr::left_join(dataSmall, by = c("frame", "cell", "spot"))
   }
 
   if(removeNonOriented == TRUE){
     dataTurn <- dataTurn[dataTurn$pol!=0,]
   }
 
+  # one row per cell (the cell data must not be repeated for each of its spots)
   listPol <- dataTurn %>%
-    dplyr::select(dplyr::all_of(c("frame", "cell", "pol")))
+    dplyr::distinct(.data$frame, .data$cell, .data$pol)
 
   dataTurn <- turnEach(dataTurn)
 
@@ -550,6 +552,7 @@ orientCells <- function(dataTurn, cellData, removeNonOriented = FALSE){
 
 
 turnEach <- function(partCD, listPol){
+  dType <- NULL
   if("spot"%in%colnames(partCD)){
     dType <- "spot"
     if(!"Lmid"%in%colnames(partCD)){
@@ -563,16 +566,16 @@ turnEach <- function(partCD, listPol){
   if("obID"%in%colnames(partCD)){
     dType <- "object"
   }
-  if("Xmid"%in%colnames(partCD)){
+  if(is.null(dType) && any(c("Xmid", "X_rot")%in%colnames(partCD))){
     dType <- "mesh"
   }
-  if(missing(dType)){
+  if(is.null(dType)){
     stop("Did not recognize the input dataframe in cellData.")
   }
 
   if(!missing(listPol)){
     partCD <- partCD %>%
-      dplyr::right_join(listPol)
+      dplyr::right_join(listPol, by = c("frame", "cell"))
   }
 
 

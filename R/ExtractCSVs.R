@@ -138,7 +138,7 @@ extr_MicrobeJSpots <- function(spotloc ,mag, sep=","){
       stop("Column 'POSITION' or 'POSITION.slice' not found. Cannot indicate frame number. Please include the column 'POSITION' or 'POSITION.slice' in your MicrobeJ CSV output.")
     }
   }
-  if("cellID"%in%SPOTS){
+  if("cellID"%in%colnames(SPOTS)){
     SPOTS <- SPOTS[,c("x", "y", "cellID", "frame")]
   }else{
     SPOTS <- SPOTS[,c("x", "y", "frame")]
@@ -216,10 +216,10 @@ extr_MicrobeJ <- function(dataloc,
   }
   if(missing(spotloc)!=T){
     if(is.list(spotloc)){
-      S <- lapply(spotloc, function(x) extr_MicrobeJSpots(x, sepspot))
+      S <- lapply(spotloc, function(x) extr_MicrobeJSpots(x, mags, sep = sepspot))
       spotsout <- list()
       spotsout$cellList <- combineDataframes(lapply(S, function(x) x$cellList))$finalframe
-      spotsout$meshList <- combineDataframes(lapply(S, function(x) x$spotList))$finalframe
+      spotsout$spotList <- combineDataframes(lapply(S, function(x) x$spotList))$finalframe
     }else{
       spotsout <- extr_MicrobeJSpots(spotloc ,mags, sep=sepspot)
     }
@@ -227,7 +227,7 @@ extr_MicrobeJ <- function(dataloc,
     cellList2 <- spotsout$cellList
     if(missing(dataloc)==T){
       outlist$cellList <- cellList2
-      if("cellID"%in%SPOTS){
+      if("cellID"%in%colnames(SPOTS)){
         IDframe <- data.frame(cellID = unique(SPOTS$cellID), cell=c(1:length(unique(SPOTS$cellID))))
       }
       outlist$spotframe <- SPOTS
@@ -236,13 +236,10 @@ extr_MicrobeJ <- function(dataloc,
   if(missing(objectloc)!=T){
     if(is.list(objectloc)){
       O <- lapply(objectloc, function(x) extr_MicrobeJMESH(x, sepobj))
-      objectsout <- list()
-      objectsout$cellList <- combineDataframes(lapply(O, function(x) x$cellList))$finalframe
-      objectsout$meshList <- combineDataframes(lapply(O, function(x) x$meshList))$finalframe
+      objectsout <- combineDataframes(lapply(O, function(x) x$meshList))$finalframe
     }else{
       objectsout <- extr_MicrobeJMESH(objectloc, sepobj)$meshList
     }
-    objectsout <- extr_MicrobeJMESH(objectloc, sepobj)$meshList
     colnames(objectsout)[colnames(objectsout)=="X"] <- "ob_x"
     colnames(objectsout)[colnames(objectsout)=="Y"] <- "ob_y"
     colnames(objectsout)[colnames(objectsout)=="cellID"] <- "obID"
@@ -256,8 +253,14 @@ extr_MicrobeJ <- function(dataloc,
   }
   if(missing(spotloc)!=T&missing(dataloc)!=T){
     if("cellID"%in%colnames(SPOTS)){
+      # keep every spot, also when its PARENT is not a contour name: spotsInBox() places spots by position
       IDframe <- unique(MESH[,c("cellID", "cell")])
-      SPOTS <- merge(SPOTS, IDframe)
+      SPOTS <- merge(SPOTS, IDframe, all.x = TRUE)
+    }
+    # rescale contours together with the sizes computed from them
+    rescale_mesh <- function(MESH, f) {
+      for (v in intersect(c("X", "Y", "max.length", "max.width"), colnames(MESH))) MESH[[v]] <- MESH[[v]] / f
+      MESH
     }
 
     if((keeprealvalues==FALSE&"dataloc"%in%magcor&"spotloc"%in%magcor) | (keeprealvalues==FALSE&"dataloc"%in%magcor!=T&"spotloc"%in%magcor!=T)){
@@ -268,8 +271,7 @@ extr_MicrobeJ <- function(dataloc,
       }else{
         if(abs(max(SPOTS$x)-(max(MESH$X)/unlist(get(magnificationList, envir=magEnv)[magd])))<abs(max(SPOTS$x)-max(MESH$X))){
           message("BactMAP detected that the contour (mesh) coordinates are in micron while the maxima (spots) coordinates are in pixels and corrects this. To override, include the command 'keeprealvalues=TRUE' in the extr_MicrobeJ function call.")
-          MESH$X<-MESH$X/unlist(get(magnificationList, envir=magEnv)[magd])
-          MESH$Y<-MESH$Y/unlist(get(magnificationList, envir=magEnv)[magd])
+          MESH <- rescale_mesh(MESH, unlist(get(magnificationList, envir=magEnv)[magd]))
           }
       }
     }else{
@@ -278,8 +280,7 @@ extr_MicrobeJ <- function(dataloc,
         SPOTS$y <- SPOTS$y/unlist(get(magnificationList, envir=magEnv)[magd])
       }
       if("spotloc"%in%magcor==T&"dataloc"%in%magcor!=T){
-        MESH$X<-MESH$X/unlist(get(magnificationList, envir=magEnv)[mags])
-        MESH$Y<-MESH$Y/unlist(get(magnificationList, envir=magEnv)[mags])
+        MESH <- rescale_mesh(MESH, unlist(get(magnificationList, envir=magEnv)[mags]))
       }
     }
 
@@ -401,7 +402,7 @@ extr_ObjectJ <- function(dataloc,
 
   oj_chain$chainID <- oj_chain$n
 
-  if(length(unique(oj_chain$GFPfluor)>1)){
+  if(length(unique(oj_chain$GFPfluor))>1){
     oj_chain <- oj_chain[,c("chainID", "ChainAxis", "ChainDia", "frame", "GFPfluor", "GFPMax", "GFPMean", "GFPMid")]
   }
   else{

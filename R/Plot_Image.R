@@ -419,7 +419,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
   if(timeD==FALSE&percDiv==F){
     #97.5 % cutoff for outlying superbright stuff
 
-    if(cells!="all"){
+    if(!identical(cells, "all")){
       if(length(cells)>1){
         if(is.numeric(cells)!=TRUE){
           stop("'cells' is neither numeric nor 'all', please set 'cells' to a numeric vector or 'all'")
@@ -495,7 +495,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
   }
 
   if(timeD==TRUE&sizeAV==FALSE&percDiv==FALSE){
-    if(cells=="all"){
+    if(identical(cells, "all")){
       plot1 <- lapply(unique(originalCells$cell), function(x) ggplot2::ggplot(originalCells[originalCells$cell==x,]) +
                         ggplot2::geom_raster(ggplot2::aes(x = .data[["frame"]], y = .data[["group"]], fill = .data[["values"]])) +
                         ggplot2::theme_minimal() +
@@ -529,13 +529,13 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
         ggplot2::ggtitle(paste("Cell", cells, sep=" ")) +
         ggplot2::theme(legend.position=pos)
     }
-    if(cells!="all" & is.numeric(cells)==FALSE){
+    if(!identical(cells, "all") && !is.numeric(cells)){
       stop("'cells' must be either be a character string 'all', a number or a vector of numbers c(x, x,)")
     }
   }
 
   if(timeD==TRUE&sizeAV==TRUE&percDiv==FALSE){
-    if(cells=="all"){
+    if(identical(cells, "all")){
 
       if(!missing(mag)){
         originalCells$y_coords <- originalCells$y_coords * unlist(get(magnificationList, envir=magEnv)[mag])
@@ -590,7 +590,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
         ggplot2::ggtitle(paste("Cell", cells, sep=" ")) +
         ggplot2::theme(legend.position=pos)
     }
-    if(cells!="all" & is.numeric(cells)==FALSE){
+    if(!identical(cells, "all") && !is.numeric(cells)){
       stop("'cells' must be either be a character string 'all', a number or a vector of numbers c(x, x,)")
     }
   }

@@ -201,16 +201,15 @@ extr_Oufti <- function(matfile, mag="No_PixelCorrection", phylo=FALSE, cellList=
         phylolist$generation_dataframes <- phylolist$generation_dataframes[c(1:length(u))[u==T]]
         phylolist$generation_lists <- phylolist$generation_lists[c(1:length(u))[u==T]]
       }
-      if(length(cellList1$spots)>1){
+      if(!is.null(outlist$spots_relative)){
         message("Saving the relative spot localizations per phylogeny...")
+        spot_cols <- outlist$spots_relative[, c("cell","frame", "max.length", "max.width", "spot", "totalspot", "Lmid", "pole1", "pole2", "Dum")]
+        node_cols <- c("node", "cell", "frame", "parent", "child1", "child2", "death", "birthframe", "edgelength", "root", "nodelabel")
         if(is.data.frame(phylolist$generation_dataframes)==FALSE){
-          phlist_allcells <- lapply(phylolist$generation_dataframes, function(x) x[,c("node", "cell", "frame", "parent", "child1", "child2", "death", "birthframe", "edgelength", "root", "nodelabel")])
-          MRTlist <- lapply(phlist_allcells, function(x) merge(x, spot_mesh[,c("cell","frame", "max.length", "max.width", "spot", "totalspot", "Lmid", "pole1", "pole2", "Dum")]), all=T)
-          phylolist$spot_relative_list <- MRTlist
+          phylolist$spot_relative_list <- lapply(phylolist$generation_dataframes, function(x) merge(x[, node_cols], spot_cols, all = TRUE))
         }
         if(is.data.frame(phylolist$generation_dataframes)==TRUE){
-          ph <- phylolist$generation_dataframes[,c("node", "cell", "frame", "parent", "child1", "child2", "death", "birthframe", "edgelength", "root", "nodelabel")]
-          phylolist <- merge(ph, spot_mesh[,,c("cell","frame", "max.length", "max.width", "spot", "totalspot", "Lmid", "pole1", "pole2", "Dum") ], all=T)
+          phylolist$spot_relative_list <- merge(phylolist$generation_dataframes[, node_cols], spot_cols, all = TRUE)
         }
       }
       message("Saving cell outlines per phylogeny...")

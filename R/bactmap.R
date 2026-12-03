@@ -276,7 +276,7 @@ bm_from_legacy <- function(mesh, spots = NULL, all_spots = NULL, objects = NULL,
     rest <- all_spots[!key_of(all_spots, kc) %in% placed & !(is.na(all_spots$x) & is.na(all_spots$y)), , drop = FALSE]
     if (nrow(rest) > 0) {
       rest_tab <- data.frame(cell_id = rep(NA_integer_, nrow(rest)),
-                             frame = or_null(rest$frame, rep(NA, nrow(rest))),
+                             frame = as.integer(or_null(rest$frame, rep(NA, nrow(rest)))), # some importers store it as text
                              x = rest$x, y = rest$y, x_rel = NA_real_, y_rel = NA_real_)
       rest_tab <- add_extras(rest_tab, rest, setdiff(names(rest), spot_known), seq_len(nrow(rest)))
       spot_tab <- as.data.frame(dplyr::bind_rows(spot_tab, rest_tab))
