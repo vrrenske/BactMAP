@@ -13,6 +13,20 @@
 * `bm_bind()` combines bactmap objects, with an optional `condition` / `channel` per object; `combineDataframes()` does the same when given bactmap objects.
 * Cells without spots now have `totalspot = 0` (was 1) after a round trip through `as_legacy()`.
 
+#### Plots as ggplot2 layers
+
+New ggplot2 layers that work on the flat tables of a bactmap (`as.data.frame(bm, table = "outlines")`, `"spots"`, ...), so plots can be combined, faceted and themed like any ggplot:
+
+* `geom_cell_outline()`: cell outlines (map `group = cell_id`).
+* `stat_mean_outline()`: the mean outline of a group of cells (as used by `plotOverlay()` and `createPlotList()`; gives the same outline).
+* `stat_cell_projection()`: spot or object positions scaled to the mean cell of each panel, as a 2D density (the heatmaps of `createPlotList()` and `plotOverlay(type = "projection")`).
+* `stat_demograph()` and `geom_cell_poles()`: positions along the cell against the rank of the cell by length, per panel (the length/width plots of `createPlotList()`).
+* `stat_kymograph()`: fluorescence binned along the cell per frame or per cell (`prepForKymo()` + `bactKymo()`).
+* `geom_rotated_pixel()`: image pixels as squares turned with the cell (as in `plotCellsTime()`).
+* `scale_fill_bactmap()`, `scale_colour_bactmap()` (the bactMAP palettes, including ones added with `addPalette()`) and `theme_bactmap()`.
+
+The old plot functions are unchanged and still work; for new plots the layers are recommended.
+
 #### Importers tested on real data
 
 * `extr_Oufti()` reads MicrobeTracker `.mat` files (a cell list per frame) as well as Oufti ones. MATLAB v7.3 (HDF5) files, which Oufti uses for large data sets, give a clear error that suggests the CSV export. `mean.signal` / `sd.signal` were never computed from `signal1`; they now are.
