@@ -151,7 +151,7 @@ plotOverlay <- function(meshdata,
   #check mesh for requirements (if they're there)
   if(missing(meshdata)!=T){
     if("Xrotum"%in%colnames(meshdata)){
-      meshdata <- meshdata %>% dplyr::rename(Xrot_micron = .data$Xrotum, Yrot_micron = .data$Yrotum)
+      meshdata <- meshdata %>% dplyr::rename(Xrot_micron = "Xrotum", Yrot_micron = "Yrotum")
     }
     if("Xrot_micron"%in%colnames(meshdata)!=T){
       if(missing(mag)){
@@ -253,7 +253,7 @@ plotOverlay <- function(meshdata,
       )
 
       plot <- plot + ggplot2::geom_polygon(data=meshdata,
-                                           ggplot2::aes_string(x='Xrot_micron', y='Yrot_micron', group='cellframe'),
+                                           ggplot2::aes(x = .data[["Xrot_micron"]], y = .data[["Yrot_micron"]], group = .data[["cellframe"]]),
                                            fill=meshcolor,
                                            alpha=transparency,
                                            color=NA)
@@ -269,7 +269,7 @@ plotOverlay <- function(meshdata,
       if(by=="channel"|by=="both"){
         plot <- plot +
           ggplot2::geom_polygon(data=objectdata,
-                                ggplot2::aes_string(x='ob_out_x', y='ob_out_y', fill='channel', group='frameOB'),
+                                ggplot2::aes(x = .data[["ob_out_x"]], y = .data[["ob_out_y"]], fill = .data[["channel"]], group = .data[["frameOB"]]),
                                 alpha=transparency,
                                 color=NA) +
           ggplot2::scale_fill_manual(values=objectcolor)
@@ -277,7 +277,7 @@ plotOverlay <- function(meshdata,
         if(by=="condition"){
           plot <- plot +
             ggplot2::geom_polygon(data=objectdata,
-                                  ggplot2::aes_string(x='ob_out_x', y='ob_out_y', group='frameOB'),
+                                  ggplot2::aes(x = .data[["ob_out_x"]], y = .data[["ob_out_y"]], group = .data[["frameOB"]]),
                                   alpha=transparency,
                                   color=NA,
                                   fill=objectcolor[1])
@@ -293,7 +293,7 @@ plotOverlay <- function(meshdata,
       if(by=="channel"|by=="both"){
         plot <- plot +
           ggplot2::geom_point(data=spotdata,
-                              ggplot2::aes_string(x='Lmid', y='Dum', color='channel'),
+                              ggplot2::aes(x = .data[["Lmid"]], y = .data[["Dum"]], color = .data[["channel"]]),
                               size=dotsize,
                               alpha=transparency*10,
                               shape=16) +
@@ -303,7 +303,7 @@ plotOverlay <- function(meshdata,
         if(by=="condition"){
           plot <- plot +
             ggplot2::geom_point(data=spotdata,
-                                ggplot2::aes_string(x='Lmid', y='Dum'),
+                                ggplot2::aes(x = .data[["Lmid"]], y = .data[["Dum"]]),
                                 color=spotcolor[1],
                                 size=dotsize,
                                 alpha=transparency*10,
@@ -346,12 +346,12 @@ plotOverlay <- function(meshdata,
       }
       objectdata$frameOB <- paste(objectdata$frame, objectdata$obID, sep="_")
       if(by=="both"|by=="channel"){
-        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='number', y='ob_out_x', color='channel', group='frameOB'), alpha=0.5) + ggplot2::scale_color_manual(values=objectcolor)
+        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_x"]], color = .data[["channel"]], group = .data[["frameOB"]]), alpha=0.5) + ggplot2::scale_color_manual(values=objectcolor)
 
       }
 
       if(by=="condition"){
-        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='number', y='ob_out_x'), color=objectcolor[1], alpha=0.5)
+        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_x"]]), color=objectcolor[1], alpha=0.5)
       }
     }
     if(missing(spotdata)!=T){
@@ -359,10 +359,10 @@ plotOverlay <- function(meshdata,
         spotdata <- merge(spotdata,onlycells)
       }
       if(by=="both"|by=="channel"){
-        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='number', y='Lmid', color='channel'), alpha=0.5) + ggplot2::scale_color_manual(values=spotcolor)
+        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["number"]], y = .data[["Lmid"]], color = .data[["channel"]]), alpha=0.5) + ggplot2::scale_color_manual(values=spotcolor)
       }
       if(by=="condition"){
-        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='number', y='Lmid'), color=spotcolor[1], alpha=0.5)
+        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["number"]], y = .data[["Lmid"]]), color=spotcolor[1], alpha=0.5)
       }
     }
     if(missing(spotdata)==T&missing(objectdata)==T&type=="length"){
@@ -386,11 +386,11 @@ plotOverlay <- function(meshdata,
       }
       objectdata$frameOB <- paste(objectdata$frame, objectdata$obID, sep="_")
       if(by=="both"|by=="channel"){
-        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='number', y='ob_out_y', color='channel', group='frameOB'), alpha=0.5) +
+        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_y"]], color = .data[["channel"]], group = .data[["frameOB"]]), alpha=0.5) +
                                             ggplot2::scale_color_manual(values=objectcolor)
       }
       if(by=="condition"){
-        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='number', y='ob_out_y'), color=objectcolor[1], alpha=0.5)
+        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_y"]]), color=objectcolor[1], alpha=0.5)
       }
     }
     if(missing(spotdata)!=T){
@@ -398,13 +398,13 @@ plotOverlay <- function(meshdata,
         spotdata <- merge(spotdata, onlycells)
       }
       if(by=="both"|by=="channel"){
-        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='number', y='Dum', color='channel'), alpha=0.5)
+        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["number"]], y = .data[["Dum"]], color = .data[["channel"]]), alpha=0.5)
         if(missing(objectdata)==T){
         plot <- plot + ggplot2::scale_color_manual(values=spotcolor)
         }
       }
       if(by=="condition"){
-        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='number', y='Dum'), color=spotcolor[1], alpha=0.5)
+        plot <- plot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["number"]], y = .data[["Dum"]]), color=spotcolor[1], alpha=0.5)
       }
     }
     if(missing(spotdata)==T&missing(objectdata)==T&type=="width"){
@@ -433,7 +433,7 @@ plotOverlay <- function(meshdata,
       meshdata <- merge(meshdata, onlycells)
       meshdata$quant_by <- meshdata[,quantiles_by]
       his_mesh <- ggplot2::ggplot(meshdata) +
-        ggplot2::geom_density(ggplot2::aes_string(x='quant_by'), fill=meshcolor, color=histogram_outline) + ggplot2::theme_minimal()
+        ggplot2::geom_density(ggplot2::aes(x = .data[["quant_by"]]), fill=meshcolor, color=histogram_outline) + ggplot2::theme_minimal()
       if(by!="channel"){
         his_mesh <- his_mesh + ggplot2::facet_grid(.~condition, scales = his_scales)
       }
@@ -459,10 +459,10 @@ plotOverlay <- function(meshdata,
 
       if(by=="channel"|by=="both"){
         his_obj <- ggplot2::ggplot(objectdata) +
-          ggplot2::geom_density(ggplot2::aes_string(x='Lmid', fill='channel'), color=histogram_outline, alpha=0.5) + ggplot2::theme_minimal()
+          ggplot2::geom_density(ggplot2::aes(x = .data[["Lmid"]], fill = .data[["channel"]]), color=histogram_outline, alpha=0.5) + ggplot2::theme_minimal()
       }
       if(by=="condition"){
-        his_obj <- ggplot2::ggplot(objectdata) + ggplot2::geom_density(ggplot2::aes_string(x='Lmid'), fill="black", color=histogram_outline)
+        his_obj <- ggplot2::ggplot(objectdata) + ggplot2::geom_density(ggplot2::aes(x = .data[["Lmid"]]), fill="black", color=histogram_outline)
       }
       if(by!="channel"&quantiles>1){
         his_obj <- his_obj + ggplot2::facet_grid(quantiles~condition, scales = his_scales)
@@ -489,13 +489,13 @@ plotOverlay <- function(meshdata,
 
       if(by=="channel"|by=="both"){
         his_spot <- ggplot2::ggplot(spotdata) +
-          ggplot2::geom_density(ggplot2::aes_string(x='Lmid', fill='channel'), alpha=0.5, color=histogram_outline) +
+          ggplot2::geom_density(ggplot2::aes(x = .data[["Lmid"]], fill = .data[["channel"]]), alpha=0.5, color=histogram_outline) +
           ggplot2::theme_minimal() +
           ggplot2::scale_fill_manual(values=spotcolor)
       }
       if(by=="condition"){
         his_spot <- ggplot2::ggplot(spotdata) +
-          ggplot2::geom_density(ggplot2::aes_string(x='Lmid'), fill="black", color=histogram_outline)
+          ggplot2::geom_density(ggplot2::aes(x = .data[["Lmid"]]), fill="black", color=histogram_outline)
       }
       if(by!="channel"&quantiles>1){
         his_spot <- his_spot + ggplot2::facet_grid(quantiles~condition, scales = his_scales)

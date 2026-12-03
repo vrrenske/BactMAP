@@ -39,26 +39,15 @@ addPalette <- function(palList, palName){
 #' @export
 showCurrentPalettes <- function(){
   colchoice = get(colopts, envir=colEnv)
-  if (!requireNamespace("gridExtra", quietly = TRUE)) {
-    if (!requireNamespace("mvtnorm", quietly = TRUE)) {
-      inp <- readline("Package 'gridExtra' and 'mvtnorm' needed for this function to work. Press 'y' to install them, or any other key to cancel.")
-      if(inp=="y"|inp=="Y"){utils::install.packages(c("gridExtra", "mvtnorm"))}else{stop("Canceled")}
-    }
-    else{inp <- readline("Package 'gridExtra' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("gridExtra")}else{stop("Canceled")}
-    }
-  }
-  if(!requireNamespace("mvtnorm", quietly = TRUE)) {
-    inp <- readline("Package 'mvtnorm' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("mvtnorm")}else{stop("Canceled")}
-  }
   plotlist <- list()
   namelist <- names(colchoice)
   for(n in 1:length(colchoice)){
     p <- suppressWarnings(colorchoiceplot(colchoice[[n]], n, namelist[n]))
     plotlist <- append(plotlist,list(p))
   }
-  return(suppressWarnings(do.call(gridExtra::grid.arrange,c(plotlist, ncol=2))))
+  out <- patchwork::wrap_plots(plotlist, ncol=2)
+  suppressWarnings(print(out))
+  return(invisible(out))
 }
 
 #' @export
@@ -71,14 +60,16 @@ getPalette <- function(palName){
   }
 }
 
-#' @importFrom ggplot2 stat
 #' @importFrom stats density
 colorchoiceplot <- function(colchoice, nums, pname){
 
-  z <- mvtnorm::rmvnorm(100, mean=c(3,5), sigma=matrix(c(1,0.5,0.5,2), nrow=2))
-  z <- data.frame(z)
-  return(suppressWarnings(ggplot2::ggplot(z, ggplot2::aes_string(x='X1', y='X2')) +
-                            suppressWarnings(ggplot2::stat_density2d(ggplot2::aes(fill=stat(density)), geom="raster", contour=FALSE)) +
+  # 100 draws from a bivariate normal (mean 3,5; cov 1,0.5,0.5,2) as example data
+  sigma <- matrix(c(1,0.5,0.5,2), nrow=2)
+  z <- matrix(stats::rnorm(200), ncol=2) %*% chol(sigma)
+  z <- data.frame(X1 = z[,1] + 3, X2 = z[,2] + 5)
+  colchoice <- unlist(colchoice)
+  return(suppressWarnings(ggplot2::ggplot(z, ggplot2::aes(x = .data[["X1"]], y = .data[["X2"]])) +
+                            suppressWarnings(ggplot2::stat_density2d(ggplot2::aes(fill=ggplot2::after_stat(density)), geom="raster", contour=FALSE)) +
                             ggplot2::scale_fill_gradient2(low = colchoice[1], mid= colchoice[2], high = colchoice[3], midpoint=0.06) +
                             ggplot2::theme_minimal() + ggplot2::theme(legend.position="none") +
                             ggplot2::ggtitle(pname) + ggplot2::xlab("") +
@@ -98,7 +89,7 @@ pal2Default <- function(){
 #wat basisplotfuncties
 densityplot <- function(plot){
   return(
-    plot + ggplot2::stat_density2d(ggplot2::aes(fill=stat(density)), geom="raster", contour = FALSE))
+    plot + ggplot2::stat_density2d(ggplot2::aes(fill=ggplot2::after_stat(density)), geom="raster", contour = FALSE))
 
     }
 
@@ -154,11 +145,7 @@ superfun <- function(dat, bins,mag){
   Lb <- split(dat$max.length, dat$binned1)
   maxLmeans <- lapply(Lb, function(x)mean(x))
   meanframe <- data.frame(x=unlist(xmeans), yp=unlist(ypmeans), ym=unlist(ymmeans),max.length=unlist(maxLmeans))
-  if (!requireNamespace("reshape2", quietly = TRUE)) {
-    inp_P <- readline("Package 'reshape2' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp_P=="y"|inp_P=="Y"){utils::install.packages("reshape2")}else{stop("Canceled")}
-  }
-  meanframe <- reshape2::melt(meanframe, c("x","max.length"), value.name="y")
+  meanframe <- melt_cols(meanframe, measure=c("yp","ym"), value.name="y")
   meanframe$variable <- NULL
   meanframe <- meanframe * mag
   meanframe <- meanframe[abs(meanframe$x)<=0.5*meanframe$max.length,]
@@ -174,20 +161,6 @@ superfun <- function(dat, bins,mag){
 #' @export
 createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenYellow", lineColor = "white", mag="No_PixelCorrection", AllPlot=F, Xm="X", Ym="Y", viridis=FALSE, showPlot=TRUE, getData=FALSE, getSummary=TRUE){
 
-  if (!requireNamespace("MASS", quietly = TRUE)) {
-    inp_P <- readline("Package 'MASS' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp_P=="y"|inp_P=="Y"){utils::install.packages("MASS")}else{stop("Canceled")}
-  }
-  if (!requireNamespace("gridExtra", quietly = TRUE)) {
-    inp_P <- readline("Package 'gridExtra' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp_P=="y"|inp_P=="Y"){utils::install.packages("gridExtra")}else{stop("Canceled")}
-  }
-  if(AllPlot==T){
-    if (!requireNamespace("grid", quietly = TRUE)) {
-      inp_P <- readline("Package 'grid' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-      if(inp_P=="y"|inp_P=="Y"){utils::install.packages("grid")}else{stop("Canceled")}
-    }
-  }
   if(missing(mag)!=T&is.numeric(unlist(get(magnificationList,envir=magEnv)[mag]))==FALSE){
     stop("Magnification conversion factor not recognized. Please use addPixels2um('pixelName', pixelsize) to add your conversion factor")
   }
@@ -244,7 +217,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   }
 
   if(viridis==FALSE){
-    colc <- get(colopts, envir = colEnv)[colorpalette][[1]]
+    colc <- unlist(get(colopts, envir = colEnv)[colorpalette][[1]])
     if(lineColor=="white"|lineColor=="#FFFFFF"){
       if(colc[[1]]=="white"|colc[[1]]=="#FFFFFF"){
         lineColor <- readline("the background color and outline of the cell are both set to 'white'. to change this, type your preferred line color and press Enter to continue")
@@ -281,13 +254,13 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   allMRs <- split(MR, MR$q1)
   plist <- list()
   for(n in 1:groups){
-    p <- ggplot2::ggplot(allMRs[[n]], ggplot2::aes_string(x='Lcor', y='Dcor'))
+    p <- ggplot2::ggplot(allMRs[[n]], ggplot2::aes(x = .data[["Lcor"]], y = .data[["Dcor"]]))
     p <- densityplot(p)
     plist <- append(plist, list(p))
   }
 
   #plotting! -> L and D ordered by cell length
-  pL <- ggplot2::ggplot(MR, ggplot2::aes_string(x='num', y='Lmid'))
+  pL <- ggplot2::ggplot(MR, ggplot2::aes(x = .data[["num"]], y = .data[["Lmid"]]))
   if(viridis==TRUE){
     pL <- LWplot(pL, colc[[1]], max(MR$num, na.rm=T))
   }
@@ -299,10 +272,10 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
     ggplot2::ggtitle("Spot location on length axis ordered by cell length") +
     ggplot2::xlab("Spot - ordered by cell length") +
     ggplot2::ylab("Y-position (\u03BCm)") +
-    ggplot2::geom_line(data=MR, ggplot2::aes_string(x='num',y='pole1'),colour=lineColor) +
-    ggplot2::geom_line(data=MR, ggplot2::aes_string(x='num',y='pole2'),colour=lineColor)
+    ggplot2::geom_line(data=MR, ggplot2::aes(x = .data[["num"]], y = .data[["pole1"]]),colour=lineColor) +
+    ggplot2::geom_line(data=MR, ggplot2::aes(x = .data[["num"]], y = .data[["pole2"]]),colour=lineColor)
 
-  pW <- ggplot2::ggplot(MR, ggplot2::aes_string(x='num', y='Dum'))
+  pW <- ggplot2::ggplot(MR, ggplot2::aes(x = .data[["num"]], y = .data[["Dum"]]))
   if(viridis == TRUE){
     pW <- LWplot(pW, colc[[1]], max(MR$num,na.rm=T))
   }
@@ -318,9 +291,8 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   #make heatmap using the half max densities:
 
   ##for all quartiles (or n-tiles)
-  allMRLmids <- split(MR[,c("Lmid","Dum")][!is.na(MR$Lmid),], MR$q1[!is.na(MR$Lmid)])
   #get maximum half max density of all groups and apply for each plot to have same scaling.
-  mp<- max(sapply(allMRLmids, function(x) stats::median(range(MASS::kde2d(x$Lmid,x$Dum)$z))))
+  mp <- max(sapply(plist, density_midpoint))
   #create n-tile plots saved in a list.
   phlist <- list()
   for(n in 1:groups){
@@ -331,8 +303,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
 
   u <- list()
   #do the same procedure for length/width heatmap plots
-  mpL <- MASS::kde2d(MR$num[!is.na(MR$Lmid)], MR$Lmid[!is.na(MR$Lmid)])
-  mpL1 <- stats::median(range(mpL$z))
+  mpL1 <- density_midpoint(pLD)
   pLD <- heatmap(pLD, mpL1, colc,viridis)
   if(viridis==FALSE){
     pLD <- pLD + ggplot2::theme_minimal() +
@@ -344,8 +315,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   }
   u$lengthplot <- pLD
 
-  mpW <- MASS::kde2d(MR$num[!is.na(MR$Dum)], MR$Dum[!is.na(MR$Dum)])
-  mpW1 <- stats::median(range(mpW$z))
+  mpW1 <- density_midpoint(pWD)
   pWD <- heatmap(pWD, mpW1, colc,viridis)
   if(viridis==TRUE){
     pWD <- pWD + ggplot2::theme_minimal() +
@@ -393,12 +363,12 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
     phmlist <- list()
     for(n in 1:groups){
       p <- phlist[[n]] +
-        ggplot2::geom_path(data=means[[n]], ggplot2::aes_string(x='x',y='y'), colour=lineColor) +
+        ggplot2::geom_path(data=means[[n]], ggplot2::aes(x = .data[["x"]], y = .data[["y"]]), colour=lineColor) +
         ggplot2::coord_fixed(xlim=c(min(means[[groups]]$x)*1.2, max(means[[groups]]$x*1.2)), ylim=c(min(means[[groups]]$y)*1.2, max(means[[groups]]$y*1.2)))
       phmlist <- append(phmlist, list(p))
     }
     if(AllPlot==F){
-      u$qplots <- gridExtra::arrangeGrob(grobs=phmlist, ncol=1)
+      u$qplots <- patchwork::wrap_plots(phmlist, ncol=1)
       u$qplots_separate <- phmlist
     }
   }
@@ -407,22 +377,22 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
     phmalist <- list()
     for(n in 1:groups){
       if(missing(meshdata)!=TRUE){
-        p1_all <- suppressMessages(allplot(phmlist[[n]], allMRs[[n]], max(means[[groups]]$x*1.2), max(means[[groups]]$y*1.2), empty, histfill=colc[[1]]))
+        p1_all <- suppressMessages(allplot(phmlist[[n]], allMRs[[n]], max(means[[groups]]$x*1.2), max(means[[groups]]$y*1.2), histfill=colc[[1]]))
       }
       if(missing(meshdata)==TRUE){
-        p1_all <- suppressMessages(allplot(phlist[[n]], allMRs[[n]], mean(allMRs[[groups]]$max.length)*1.2, mean(allMRs[[groups]]$max.width)*1.2, empty , histfill=colc[[1]]))
+        p1_all <- suppressMessages(allplot(phlist[[n]], allMRs[[n]], mean(allMRs[[groups]]$max.length)*1.2, mean(allMRs[[groups]]$max.width)*1.2, histfill=colc[[1]]))
       }
       phmalist <- append(phmalist,list(p1_all))
-      u$qplots <- gridExtra::arrangeGrob(grobs=phmalist, ncol=1)
+      u$qplots <- patchwork::wrap_plots(phmalist, ncol=1)
       u$qplots_separate <- phmalist
     }
   }
 
   #in case you want it for the whole thing instead of only quartiles:
 
-  pall <- ggplot2::ggplot(MR, ggplot2::aes_string(x='Lcor', y='Dcor'))
+  pall <- ggplot2::ggplot(MR, ggplot2::aes(x = .data[["Lcor"]], y = .data[["Dcor"]]))
   pall <- densityplot(pall)
-  mppall <- mean(range(MASS::kde2d(MR$Lcor[!is.na(MR$Lcor)&!is.na(MR$Dcor)],MR$Dcor[!is.na(MR$Dcor)&!is.na(MR$Lcor)])$z))
+  mppall <- density_midpoint(pall)
   pall <- heatmap(pall, mppall, colc, viridis)
 
 
@@ -433,12 +403,12 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
     meantotal <- superfun(meshdata, round(nrow(unique(meshdata[,c("cell", "frame", "max.length")][meshdata$max.length==min(meshdata$max.length),])), digits=0), p2um)
   }
   pall <- coplot(pall,max(meantotal$x)*1.2, max(meantotal$y)*1.2, u = colc[[1]])
-  pall <- pall + ggplot2::geom_path(data=meantotal, ggplot2::aes_string(x='x',y='y'), colour=lineColor)
+  pall <- pall + ggplot2::geom_path(data=meantotal, ggplot2::aes(x = .data[["x"]], y = .data[["y"]]), colour=lineColor)
   if(AllPlot==F){
     u$plottotal <- pall
   }
   if(AllPlot==T){
-    pall_all <- suppressMessages(allplot(pall, MR, max(meantotal$x)*1.2, max(meantotal$y)*1.2, empty, histfill=colc[[1]]))
+    pall_all <- suppressMessages(allplot(pall, MR, max(meantotal$x)*1.2, max(meantotal$y)*1.2, histfill=colc[[1]]))
     u$plottotal <- pall_all
 
   }
@@ -450,15 +420,15 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   #save all histograms (L coordinates) of the quartiles too:
   for(n in 1:groups){
     if(viridis==FALSE){
-      p1his <- ggplot2::ggplot(allMRs[[n]], ggplot2::aes_string(x='Lcor')) +
+      p1his <- ggplot2::ggplot(allMRs[[n]], ggplot2::aes(x = .data[["Lcor"]])) +
         ggplot2::geom_density(fill=colc[[2]], color=colc[[2]]) +
         ggplot2::theme_minimal() +
         ggplot2::labs(x="Length(\u03BCm)") +
         ggplot2::coord_cartesian(xlim=c(min(MR$Lcor, na.rm=T),max(MR$Lcor, na.rm=T)))
     }
     if(viridis==TRUE){
-      singopt <- viridissinglecols[colc]
-      p1his <- ggplot2::ggplot(allMRs[[n]], ggplot2::aes_string(x='Lcor')) +
+      singopt <- viridissinglecols[[colc]]
+      p1his <- ggplot2::ggplot(allMRs[[n]], ggplot2::aes(x = .data[["Lcor"]])) +
         ggplot2::geom_density(fill=singopt, color=singopt) +
         ggplot2::theme_minimal() +
         ggplot2::labs(x="Length(\u03BCm)") +
@@ -468,7 +438,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
     hislist <- append(hislist, list(p1his))
   }
 
-  u$histograms <- gridExtra::arrangeGrob(grobs=hislist, ncol=1)
+  u$histograms <- patchwork::wrap_plots(hislist, ncol=1)
   if(getData==TRUE){
     u$spotdata <- MR
     if(!missing(meshdata)){
@@ -486,11 +456,11 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
       n <- readline("Press the corresponding number to view:\n \n 1. lengthplot \n 2. widthplot \n 3. mean_outlines \n 4. qplots \n 5. histograms \n 6. spotdata (if getData = TRUE) \n 7. meshdata (if getData = TRUE) \n 8. pixel2um \n 9. data_summary (if getSummary=TRUE) \n 10. exit")
       if(n==1){
         message("lengthplot: spot localization on length axis plotted over cells ordered by cell length - density plot")
-        graphics::plot(u$lengthplot)
+        print(u$lengthplot)
       }
       if(n==2){
         message("widthplot: spot localization on width axis plotted over cells ordered by cell length - density plot")
-        graphics::plot(u$widthplot)
+        print(u$widthplot)
       }
       if(n==3){
         message("data frame with the mean x/y coordinates of the cell outlines per size group. summary displayed below:")
@@ -498,11 +468,11 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
       }
       if(n==4){
         message(paste("cell projections grouped in ", groups, " groups", sep=""))
-        graphics::plot(u$qplots)
+        print(u$qplots)
       }
       if(n==5){
         message(paste("spot localization on length axis in ", groups, " groups", sep=""))
-        graphics::plot(u$histograms)
+        print(u$histograms)
       }
       if(n==6){
         if(getData==TRUE){
@@ -546,49 +516,33 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
 ###########################################double histograms!! yay!!!######################################3333
 ##allplot function combines histograms and density plot.
 
-allplot <- function(plot, data, xmax, ymax, empty, histfill){
+allplot <- function(plot, data, xmax, ymax, histfill){
 
   #prepare seperate plots: histograms (hL, hD) and modified coordinate plots(remove legend )
   p1D <- plot + ggplot2::theme(legend.position = "none")
-  p1hL <- ggplot2::ggplot(data, ggplot2::aes_string(x='Lcor')) +
+  p1hL <- ggplot2::ggplot(data, ggplot2::aes(x = .data[["Lcor"]])) +
     ggplot2::geom_histogram(fill=histfill) +
     ggplot2::coord_cartesian(xlim = c(-xmax, xmax)) +
     ggplot2::theme_minimal() +
     ggplot2::theme(axis.title.x = ggplot2::element_blank())
-  p1hD <- ggplot2::ggplot(data, ggplot2::aes_string(x='Dcor')) +
+  p1hD <- ggplot2::ggplot(data, ggplot2::aes(x = .data[["Dcor"]])) +
     ggplot2::geom_histogram(fill=histfill) +
     ggplot2::coord_flip(xlim = c(-ymax, ymax)) +
     ggplot2::theme_minimal() +
     ggplot2::theme(axis.title.y = ggplot2::element_blank())
 
-  #align the plots properly before putting them together
-  p1Dg <- ggplot2::ggplotGrob(p1D)
-  p1hLg <- ggplot2::ggplotGrob(p1hL)
-  p1hDg <- ggplot2::ggplotGrob(p1hD)
-
-  maxWidth = grid::unit.pmax(p1Dg$widths[2:5], p1hLg$widths[2:5])
-  p1Dg$widths[2:5] <- as.list(maxWidth)
-  p1hLg$widths[2:5] <- as.list(maxWidth)
-
-  #put the grids together using gridarrange
-  return(gridExtra::arrangeGrob(p1hLg, empty, p1Dg, p1hD, ncol=2, nrow=2, widths=c(10*xmax, 2.5*xmax), heights=c(2.5*xmax, 10*ymax)))
+  #put the plots together (patchwork aligns the panels)
+  return(patchwork::wrap_plots(p1hL, patchwork::plot_spacer(), p1D, p1hD,
+                               ncol=2, nrow=2,
+                               widths=c(10*xmax, 2.5*xmax), heights=c(2.5*xmax, 10*ymax)))
 }
 
-##before using the function:
-#create mockup plot to make space
-empty <- ggplot2::ggplot(data.frame(u=1), ggplot2::aes_string('u','u')) +
-  ggplot2::theme(
-    plot.background = ggplot2::element_blank(),
-    panel.grid.major = ggplot2::element_blank(),
-    panel.grid.minor = ggplot2::element_blank(),
-    panel.border = ggplot2::element_blank(),
-    panel.background = ggplot2::element_blank(),
-    axis.title.x = ggplot2::element_blank(),
-    axis.title.y = ggplot2::element_blank(),
-    axis.text.x = ggplot2::element_blank(),
-    axis.text.y = ggplot2::element_blank(),
-    axis.ticks = ggplot2::element_blank()
-  )
+# midpoint of the density range computed by the first (density) layer of a
+# plot; used as the midpoint of the fill gradient. Replaces MASS::kde2d().
+density_midpoint <- function(p){
+  d <- ggplot2::layer_data(p, 1)$density
+  stats::median(range(d, na.rm=TRUE))
+}
 
 ###################################################
 

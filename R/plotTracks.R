@@ -45,13 +45,13 @@ plotTracks <- function(meshdata,
         }
         outplot <- outplot +
           ggplot2::geom_polygon(data=meshdata,
-                                ggplot2::aes_string(x='Xrot_micron', y='Yrot_micron', color='frame', group='frame'),
+                                ggplot2::aes(x = .data[["Xrot_micron"]], y = .data[["Yrot_micron"]], color = .data[["frame"]], group = .data[["frame"]]),
                                 fill="black", alpha=transparency/5)
       }
       if(turn_cells==FALSE){
         outplot <- outplot +
           ggplot2::geom_polygon(data=meshdata,
-                                ggplot2::aes_string(x='X', y='Y', color='frame', group='frame'),
+                                ggplot2::aes(x = .data[["X"]], y = .data[["Y"]], color = .data[["frame"]], group = .data[["frame"]]),
                                 fill="black", alpha=transparency/5)
       }
     }
@@ -84,7 +84,7 @@ plotTracks <- function(meshdata,
 
         outplot <- outplot +
           ggplot2::geom_polygon(data=objectdata,
-                                ggplot2::aes_string(x='ob_out_x',y='ob_out_y', group='frameOB', fill='frame'),
+                                ggplot2::aes(x = .data[["ob_out_x"]], y = .data[["ob_out_y"]], group = .data[["frameOB"]], fill = .data[["frame"]]),
                                 color="black", alpha=transparency)
       }
       if("length"%in%dimension&!"width"%in%dimension){
@@ -100,12 +100,12 @@ plotTracks <- function(meshdata,
         objectdata$framemax <- objectdata$frame + 0.1
         outplot <- outplot +
           ggplot2::geom_rect(data=objectdata,
-                             ggplot2::aes_string(xmin = 'obxmin', xmax='obxmax', ymin='framemin', ymax = 'framemax', group='frameOB', fill='frame'))
+                             ggplot2::aes(xmin = .data[["obxmin"]], xmax = .data[["obxmax"]], ymin = .data[["framemin"]], ymax = .data[["framemax"]], group = .data[["frameOB"]], fill = .data[["frame"]]))
         if(missing(spotdata)){
           objectdata <- objectdata[order(objectdata$cell, objectdata$frame),]
           outplot <- outplot +
-            ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='pole1', y='frame')) +
-            ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='pole2', y='frame'))
+            ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["pole1"]], y = .data[["frame"]])) +
+            ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["pole2"]], y = .data[["frame"]]))
           outplot <- outplot + ggplot2::xlab("location on cell length axis (\u00b5m)") + ggplot2::ylab("Time (Frames)")
         }
       }
@@ -123,7 +123,7 @@ plotTracks <- function(meshdata,
 
         outplot <- outplot +
           ggplot2::geom_rect(data=objectdata,
-                             ggplot2::aes_string(xmin = 'obymin', xmax='obymax', ymin='framemin', ymax = 'framemax', group='frameOB', fill='frame'))
+                             ggplot2::aes(xmin = .data[["obymin"]], xmax = .data[["obymax"]], ymin = .data[["framemin"]], ymax = .data[["framemax"]], group = .data[["frameOB"]], fill = .data[["frame"]]))
 
         if(missing(spotdata)){
           objectdata$pole1 <- objectdata$maxwum/2
@@ -131,8 +131,8 @@ plotTracks <- function(meshdata,
           objectdata <- objectdata[order(objectdata$cell, objectdata$frame),]
 
           outplot <- outplot +
-            ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='pole1', y='frame')) +
-            ggplot2::geom_path(data=objectdata, ggplot2::aes_string(x='pole2', y='frame'))
+            ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["pole1"]], y = .data[["frame"]])) +
+            ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["pole2"]], y = .data[["frame"]]))
 
           outplot <- outplot +
             ggplot2::xlab("location on cell length axis (\u00b5m)") +
@@ -145,7 +145,7 @@ plotTracks <- function(meshdata,
       }
       objectdata$frameOB <- paste(objectdata$frame, objectdata$obID, sep="_")
       outplot <- outplot +
-        ggplot2::geom_polygon(data=objectdata, ggplot2::aes_string(x='ob_x', y='ob_y', group='frameOB', fill='frame'), color="black", alpha=transparency)
+        ggplot2::geom_polygon(data=objectdata, ggplot2::aes(x = .data[["ob_x"]], y = .data[["ob_y"]], group = .data[["frameOB"]], fill = .data[["frame"]]), color="black", alpha=transparency)
     }
 
     outplot <- outplot + ggplot2::scale_fill_viridis_c(option=timepalette_fill)
@@ -172,24 +172,24 @@ plotTracks <- function(meshdata,
         spotdata$Dum <- spotdata$d * unlist(get(magnificationList,envir=magEnv)[mag])
       }
       if("length"%in%dimension&"width"%in%dimension){
-        outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='Lmid', y='Dum', color='frame'), size=2)
+        outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["Lmid"]], y = .data[["Dum"]], color = .data[["frame"]]), size=2)
         if(tracks==TRUE){
-          outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes_string(x='Lmid', y='Dum', group='trajectory', color='frame'), size=1)
+          outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes(x = .data[["Lmid"]], y = .data[["Dum"]], group = .data[["trajectory"]], color = .data[["frame"]]), linewidth=1)
         }
       }
       if("length"%in%dimension&!"width"%in%dimension){
         if("channel"%in%colnames(spotdata)){
-          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='Lmid', y='frame', color='channel'), size=2)
+          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["Lmid"]], y = .data[["frame"]], color = .data[["channel"]]), size=2)
         }
         if(!"channel"%in%colnames(spotdata)){
-          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='Lmid', y='frame', color='frame'), size=2)
+          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["Lmid"]], y = .data[["frame"]], color = .data[["frame"]]), size=2)
         }
         if(tracks==TRUE){
           if(!"channel"%in%colnames(spotdata)){
-            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes_string(x='Lmid', y='frame', group='trajectory', color='frame'), size=1)
+            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes(x = .data[["Lmid"]], y = .data[["frame"]], group = .data[["trajectory"]], color = .data[["frame"]]), linewidth=1)
           }
           if("channel"%in%colnames(spotdata)){
-            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes_string(x='Lmid', y='frame', group='trajectory', color='channel'), size=1)
+            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes(x = .data[["Lmid"]], y = .data[["frame"]], group = .data[["trajectory"]], color = .data[["channel"]]), linewidth=1)
           }
         }
 
@@ -200,23 +200,23 @@ plotTracks <- function(meshdata,
           spotdata$pole1 <- 0.5*spotdata$maxum
           spotdata$pole2 <- -spotdata$pole1
           spotdata <- spotdata[order(spotdata$cell, spotdata$frame),]
-          outplot <- outplot + ggplot2::geom_path(data=spotdata, ggplot2::aes_string(x='pole1', y='frame')) + ggplot2::geom_path(data=spotdata, ggplot2::aes_string(x='pole2', y='frame'))
+          outplot <- outplot + ggplot2::geom_path(data=spotdata, ggplot2::aes(x = .data[["pole1"]], y = .data[["frame"]])) + ggplot2::geom_path(data=spotdata, ggplot2::aes(x = .data[["pole2"]], y = .data[["frame"]]))
         }
       }
 
       if(!"length"%in%dimension&"width"%in%dimension){
         if("channel"%in%colnames(spotdata)){
-          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='Dum', y='frame', color='channel'), size=2)
+          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["Dum"]], y = .data[["frame"]], color = .data[["channel"]]), size=2)
         }
         if(!"channel"%in%colnames(spotdata)){
-          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='Dum', y='frame', color='frame'), size=2)
+          outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["Dum"]], y = .data[["frame"]], color = .data[["frame"]]), size=2)
         }
         if(tracks==TRUE){
           if(!"channel"%in%colnames(spotdata)){
-            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes_string(x='Dum', y='frame', group='trajectory', color='frame'), size=1)
+            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes(x = .data[["Dum"]], y = .data[["frame"]], group = .data[["trajectory"]], color = .data[["frame"]]), linewidth=1)
           }
           if("channel"%in%colnames(spotdata)){
-            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes_string(x='Dum', y='frame', group='trajectory', color='channel'), size=1)
+            outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes(x = .data[["Dum"]], y = .data[["frame"]], group = .data[["trajectory"]], color = .data[["channel"]]), linewidth=1)
 
           }
         }
@@ -227,15 +227,15 @@ plotTracks <- function(meshdata,
           spotdata$pole1 <- 0.5*spotdata$maxwum
           spotdata$pole2 <- -spotdata$pole1
           spotdata <- spotdata[order(spotdata$cell, spotdata$frame),]
-          outplot <- outplot + ggplot2::geom_path(data=spotdata, ggplot2::aes_string(x='pole1', y='frame')) + ggplot2::geom_path(data=spotdata, ggplot2::aes_string(x='pole2', y='frame'))
+          outplot <- outplot + ggplot2::geom_path(data=spotdata, ggplot2::aes(x = .data[["pole1"]], y = .data[["frame"]])) + ggplot2::geom_path(data=spotdata, ggplot2::aes(x = .data[["pole2"]], y = .data[["frame"]]))
         }
 
       }
     }
       if(turn_cells==FALSE&"length"%in%dimension&"width"%in%dimension){
-        outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes_string(x='x',y='y', color='frame'), size=2)
+        outplot <- outplot + ggplot2::geom_point(data=spotdata, ggplot2::aes(x = .data[["x"]], y = .data[["y"]], color = .data[["frame"]]), size=2)
         if(tracks==TRUE){
-          outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes_string(x='x',y='y',group='trajectory', color='frame'),size=1)
+          outplot <- outplot + ggplot2::geom_path(data=spotdata[spotdata$trajectory!=-1,], ggplot2::aes(x = .data[["x"]], y = .data[["y"]], group = .data[["trajectory"]], color = .data[["frame"]]), linewidth=1)
         }
 
       }

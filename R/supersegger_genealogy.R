@@ -8,18 +8,7 @@
 
 #' @export
 extr_SuperSeggerClist <- function(matfile, trim.orphans=TRUE, cellList=FALSE){
-  if (!requireNamespace("R.matlab", quietly = TRUE)) {
-    inp <- readline("Packages 'R.matlab' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("R.matlab")}else{stop("Canceled")}
-  }
-  if (!requireNamespace("igraph", quietly = TRUE)) {
-    inp <- readline("Packages 'igraph' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("igraph")}else{stop("Canceled")}
-  }
-  if (!requireNamespace("ape", quietly = TRUE)) {
-    inp <- readline("Packages 'ape' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("ape")}else{stop("Canceled")}
-  }
+  need_pkgs(c("R.matlab", "igraph", "ape"), "to read SuperSegger clist files and build genealogies")
   clist <- R.matlab::readMat(matfile)
   datasegger <- as.data.frame(clist$data)
   colnames(datasegger) <- unlist(clist$def)
@@ -42,7 +31,7 @@ extr_SuperSeggerClist <- function(matfile, trim.orphans=TRUE, cellList=FALSE){
   if(trim.orphans==TRUE){
     out$orphans <- (datasegger[datasegger$parent==0&is.na(datasegger$child1)&is.na(datasegger$child2),])
     datasegger  <- datasegger[datasegger$parent!=0|is.na(datasegger$child1)!=TRUE,]
-    print(paste("dataset trimmed. percentage of cells without offspring/parents: ", round(nrow(out$orphans)/(nrow(datasegger)+nrow(out$orphans))*100, digits=0)))
+    message(paste("dataset trimmed. percentage of cells without offspring/parents: ", round(nrow(out$orphans)/(nrow(datasegger)+nrow(out$orphans))*100, digits=0)))
   }
   net <- igraph::graph_from_data_frame(datasegger[,c(9,1,2,3,4,5,6,7,8,10,11)])
   datasegger$root <- 0
@@ -61,34 +50,31 @@ extr_SuperSeggerClist <- function(matfile, trim.orphans=TRUE, cellList=FALSE){
 }
 
 
-#' @importFrom utils install.packages
-#' @importFrom ggtree %<+%
 #' @export
 plotTreeBasic <- function(phylo, extradata, yscalechange = FALSE, showClade = FALSE, layout = "rectangular", ydata, cellNumber, open.angle, linesize = 1, linecolor = "black", lines=TRUE, colors=FALSE){
-  if (!requireNamespace("ggtree", quietly = TRUE)) {
-    inp <- readline("Packages 'ggtree' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){
-        if (!requireNamespace("BiocManager", quietly = TRUE))utils::install.packages("BiocManager")
-      BiocManager::install("ggtree", version = "3.8")
-    }
-  }
+  # ggtree is a Bioconductor package, so install.packages() cannot install it
+  rlang::check_installed("ggtree", reason = "to plot cell genealogies",
+                         action = function(pkg, ...) {
+                           if (!requireNamespace("BiocManager", quietly = TRUE)) utils::install.packages("BiocManager")
+                           BiocManager::install(pkg)
+                         })
   if(showClade==TRUE){
     if(missing(cellNumber)){stop("cellNumber missing. Please state the ancestor cell you want to follow to show it's clade.")}
     NodeNumber <- extradata$node[extradata$cell==cellNumber]
     phylo <- ggtree::groupClade(phylo, .node=NodeNumber)
     if(lines==T&colors==F){
-      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes_string(linetype='group'), size=linesize, color=linecolor)
+      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(linetype = .data[["group"]]), size=linesize, color=linecolor)
     }
     if(lines==F&colors==T){
-      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes_string(color='group'), size=linesize)
+      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(color = .data[["group"]]), size=linesize)
     }
     if(lines==T&colors==T){
-      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes_string(linetype='group', color='group'), size=linesize)
+      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(linetype = .data[["group"]], color = .data[["group"]]), size=linesize)
     }
   }
   if(showClade!=TRUE){gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, size=linesize, color=linecolor)}
   if(!missing(extradata)){
-  gP <- gP %<+% extradata
+  gP <- ggtree::`%<+%`(gP, extradata)
   }
   if(yscalechange==TRUE){
     if(missing(ydata)){stop("Variable 'ydata' missing. Don't know what values to put on the y axis. Please give the column name of your data as 'ydata' in the function")}

@@ -3,26 +3,25 @@
 #upload your image stack (one color)
 #' @export
 extr_OriginalStack <- function(picloc){
-  if (!requireNamespace("tiff", quietly = TRUE)) {
-    if(!requireNamespace("raster", quietly = TRUE)){
-      inp <- readline("Package 'tiff' and 'raster' needed for this function to work. Press 'y' to install them, or any other key to cancel.")
-      if(inp=="y"|inp=="Y"){utils::install.packages(c("tiff", "raster"))}else{stop("Canceled")}
-    }else{
-      inp <- readline("Package 'tiff' needed for this function to work. Press 'y' to install it, or any other key to cancel.")
-      if(inp=="y"|inp=="Y"){utils::install.packages("tiff")}else{stop("Canceled")}}
-  }
-  if(!requireNamespace("raster", quietly = TRUE)){
-    inp <- readline("Package 'raster' needed for this function to work. Press 'y' to install it, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("raster")}else{stop("Canceled")}
-  }
+  need_pkgs("tiff", "to read TIFF image stacks")
   suppressWarnings(im <- tiff::readTIFF(picloc, all=T)) #if you want the best resolution, it needs to be a .tiff file
-  im <- lapply(im, function(x) raster::raster(x))
-  imdatframe <- lapply(im, function(x) as.data.frame(methods::as(x, "SpatialPixelsDataFrame"))) #get values
-  imdatframe <- lapply(imdatframe, function(x) changecols(x))
-  nx <- length(unique(imdatframe[[1]]$x))
-  ny <- length(unique(imdatframe[[1]]$y))
-  imdatframe <- lapply(imdatframe, function(x) changeres(x, nx, ny))
+  imdatframe <- lapply(im, image_to_frame)
   return(imdatframe)
+}
+
+# One image (matrix; rows = y from the top, columns = x) to a data frame with
+# columns values, x, y. x runs 0..(ncol-1) and y 1..nrow (top row = 1), which is
+# what the previous raster-based conversion produced.
+image_to_frame <- function(img){
+  if(length(dim(img))==3){
+    img <- img[,,1] # multi-channel image: use the first channel
+  }
+  nr <- nrow(img)
+  nc <- ncol(img)
+  out <- data.frame(values = as.vector(t(img)),
+                    x = rep(seq_len(nc) - 1, times = nr),
+                    y = rep(seq_len(nr), each = nc))
+  out[!is.na(out$values),]
 }
 
 
@@ -57,10 +56,7 @@ plotCellsTime <- function(celdat,
                           ){
 
   if(movie==TRUE){
-    if(!requireNamespace("gganimate", quietly = TRUE)){
-      inp <- readline("Package 'gganimate' needed to make an animation. Press 'y' to install it, or any other key to cancel.")
-      if(inp=="y"|inp=="Y"){utils::install.packages("gganimate")}else{stop("Canceled")}
-    }
+    need_pkgs("gganimate", "to make an animation")
   }
   if(missing(minf)){
     minf <- min(celdat$frame)
@@ -101,17 +97,6 @@ plotCellsTime <- function(celdat,
 }
 
 ###################################|(*-*)/#############################################################
-changecols <- function(x){
-  colnames(x) <- c("values" , "x", "y")
-  return(x)
-}
-changeres <- function(dat, nx, ny){
-  dat$x <- dat$x*nx - 0.5
-  dat$y <- max(dat$y)-dat$y
-  dat$y <- dat$y*ny + 1
-  return(dat)
-}
-
 
 
 pinping <- function(dat, mesh, x, surroundings=FALSE){
@@ -126,7 +111,7 @@ pinping <- function(dat, mesh, x, surroundings=FALSE){
   dat <- dat[dat$x>minmeshx&dat$y>minmeshy&dat$x<maxmeshx&dat$y<maxmeshy,]
   #p <- SDMTools::pnt.in.poly(dat[,c("x","y")], mesh[mesh$cell==x,][,c("X","Y")])
 
-  p <- suppressWarnings(sp::point.in.polygon(dat[,"x"], dat[,"y"], mesh$X[mesh$cell==x],mesh$Y[mesh$cell==x])) #find spot/object coordinates inside cell
+  p <- point_in_polygon(dat[,"x"], dat[,"y"], mesh$X[mesh$cell==x],mesh$Y[mesh$cell==x]) #find spot/object coordinates inside cell
   p <- data.frame("x"=dat$x, "y"=dat$y, "pip"=p)
   #if pip == 1, the point is inside the polygon. if p==0, it is not.
   #I replace the pips which are 1 with the cell number x
@@ -147,7 +132,7 @@ pinping <- function(dat, mesh, x, surroundings=FALSE){
   box <- data.frame("x"=c(xbox1,xbox2,xbox3,xbox4), "y"=c(ybox1, ybox2, ybox3,ybox4))
   dat <- dat[dat$x>min(box$x)&dat$y>min(box$y)&dat$x<max(box$x)&dat$y<max(box$y),]
   #p <- SDMTools::pnt.in.poly(dat[,c("x","y")], box)
-  p <- suppressWarnings(sp::point.in.polygon(dat[,"x"], dat[,"y"], box$x, box$y))
+  p <- point_in_polygon(dat[,"x"], dat[,"y"], box$x, box$y)
   p <- data.frame("x"= dat$x, "y"=dat$y, "pip"=p)
   #add cell number (as pip so it matches the situation with the cell outlines)
   p$pip[p$pip!=0] <- x
@@ -195,8 +180,8 @@ plotcellsframelist <- function(TRframe, maxframes, minframes, updown=F, movie=F,
     }
 
     p <- ggplot2::ggplot(TRframe) +
-      ggplot2::geom_polygon(ggplot2::aes_string(x='xt',y='yt',fill='values',group='pointN'),color=NA) +
-      ggimage::theme_transparent() + ggplot2::coord_fixed() +
+      ggplot2::geom_polygon(ggplot2::aes(x = .data[["xt"]], y = .data[["yt"]], fill = .data[["values"]], group = .data[["pointN"]]),color=NA) +
+      ggplot2::coord_fixed() +
       ggplot2::scale_fill_viridis_c(option=viridisoption) +
       ggplot2::xlim(c(min(TRframe$xt, na.rm=TRUE), max(TRframe$xt, na.rm=TRUE))) +
       ggplot2::ylim(c(min(TRframe$yt, na.rm=TRUE), max(TRframe$yt, na.rm=TRUE))) +
@@ -205,6 +190,7 @@ plotcellsframelist <- function(TRframe, maxframes, minframes, updown=F, movie=F,
       ggplot2::theme(strip.background=ggplot2::element_rect(fill="transparent", colour=NA),
             strip.text=ggplot2::element_blank(),
             legend.position="none",
+            legend.background=ggplot2::element_rect(fill="transparent", colour=NA),
             axis.text=ggplot2::element_blank(),
             axis.ticks=ggplot2::element_blank(),
             plot.margin=ggplot2::unit(c(0,0,0,0),"mm"),
@@ -266,7 +252,7 @@ plotRaw <- function(tiffdata,
   }
   if(missing(tiffdata)!=T){
   plotcells <- ggplot2::ggplot(tiffdata[[frameN]]) + #plot raw image
-    ggplot2::geom_raster(ggplot2::aes_string(x='x',y='y',fill='values')) + #use geom_raster to remake image out of dataframe
+    ggplot2::geom_raster(ggplot2::aes(x = .data[["x"]], y = .data[["y"]], fill = .data[["values"]])) + #use geom_raster to remake image out of dataframe
     ggplot2::theme_classic() + #simple theme, no backgrounds
     ggplot2::scale_fill_viridis_c(option=viridisoption) + #well-working color scheme for gradient values
     ggplot2::theme(legend.position=lpos) # remove legend for easy viewing
@@ -293,11 +279,11 @@ plotRaw <- function(tiffdata,
   if(missing(meshdata)!=T){
     meshdata <- meshdata[order(meshdata$frame, meshdata$cell, meshdata$num),]
     plotcells <- plotcells + #plot made above
-      ggplot2::geom_path(data=meshdata[meshdata$frame==frameN,], ggplot2::aes_string(x='X',y='Y', group='cell'), color=meshcolor) #add outline of cells, only frame one, white color
+      ggplot2::geom_path(data=meshdata[meshdata$frame==frameN,], ggplot2::aes(x = .data[["X"]], y = .data[["Y"]], group = .data[["cell"]]), color=meshcolor) #add outline of cells, only frame one, white color
   }
   if(missing(spotdata)!=T){
     plotcells <- plotcells +
-      ggplot2::geom_point(data=spotdata[spotdata$frame==frameN,], ggplot2::aes_string(x='x',y='y'), shape=1, color=spotcolor)# add yellow empty dots of our spot localizations on top
+      ggplot2::geom_point(data=spotdata[spotdata$frame==frameN,], ggplot2::aes(x = .data[["x"]], y = .data[["y"]]), shape=1, color=spotcolor)# add yellow empty dots of our spot localizations on top
   }
   return(plotcells)
 }
@@ -339,10 +325,10 @@ prepForKymo <- function(turnedCells, dimension="length", bins = 25, sizeAV=FALSE
       }
 
 
-      Umeansall <- reshape2::melt(Umeansall, measure.vars=c("a", "b"), value.name="x_coords")
+      Umeansall <- melt_cols(Umeansall, measure=c("a", "b"), value.name="x_coords")
       Umeansall$frameh <- Umeansall$variable
       Umeansall$variable <- NULL
-      Umeansall <- reshape2::melt(Umeansall, measure.vars=c("d", "c"), value.name="y_coords")
+      Umeansall <- melt_cols(Umeansall, measure=c("d", "c"), value.name="y_coords")
       Umeansall$frameh <- as.character(Umeansall$frameh)
       Umeansall$frameh[Umeansall$frameh=="b"&Umeansall$variable == "c"] <- "c"
       Umeansall$frameh[Umeansall$frameh=="a"&Umeansall$variable == "c"] <- "d"
@@ -441,7 +427,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
     originalCells <- originalCells[originalCells$values<stats::quantile(originalCells$values, cutoff_demograph),]
 
     if(dimension=="length"&sizeAV==FALSE){
-      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes_string(x='cellnum.length',y='group', fill='values')) +
+      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes(x = .data[["cellnum.length"]], y = .data[["group"]], fill = .data[["values"]])) +
         ggplot2::geom_raster() +
         ggplot2::coord_fixed(ratio=20) +
         ggplot2::theme_minimal() +
@@ -460,7 +446,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
         measure <- "micron"
       }
       originalCells$grouping <- paste(originalCells$X_rot, originalCells$cell, originalCells$frame, originalCells$pointN, sep="_")
-      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes_string(x='cellnum.length',y='y_coords', group= 'grouping', fill='values')) +
+      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes(x = .data[["cellnum.length"]], y = .data[["y_coords"]], group = .data[["grouping"]], fill = .data[["values"]])) +
         ggplot2::geom_polygon() +
         ggplot2::theme_minimal() +
         ggplot2::xlab("n(th) cell ordered by cell length") +
@@ -469,7 +455,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
         ggplot2::theme(legend.position=pos)
     }
     if(dimension=="width"&sizeAV==FALSE){
-      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes_string(x='cellnum.width',y='group', fill='values')) +
+      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes(x = .data[["cellnum.width"]], y = .data[["group"]], fill = .data[["values"]])) +
         ggplot2::geom_raster() +
         ggplot2::coord_fixed(ratio=20) +
         ggplot2::theme_minimal() +
@@ -487,7 +473,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
         measure <- "micron"
       }
       originalCells$grouping <- paste(originalCells$X_rot, originalCells$cell, originalCells$frame, originalCells$pointN, sep="_")
-      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes_string(x='cellnum.width',y='y_coords', group='grouping', fill='values')) +
+      plot1 <- ggplot2::ggplot(originalCells, ggplot2::aes(x = .data[["cellnum.width"]], y = .data[["y_coords"]], group = .data[["grouping"]], fill = .data[["values"]])) +
         ggplot2::geom_polygon() +
         ggplot2::theme_minimal() +
         ggplot2::xlab("n(th) cell ordered by cell width") +
@@ -500,7 +486,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
   if(timeD==TRUE&sizeAV==FALSE&percDiv==FALSE){
     if(cells=="all"){
       plot1 <- lapply(unique(originalCells$cell), function(x) ggplot2::ggplot(originalCells[originalCells$cell==x,]) +
-                        ggplot2::geom_raster(ggplot2::aes_string(x='frame', y='group', fill='values')) +
+                        ggplot2::geom_raster(ggplot2::aes(x = .data[["frame"]], y = .data[["group"]], fill = .data[["values"]])) +
                         ggplot2::theme_minimal() +
                         ggplot2::xlab("Time (frames)") +
                         ggplot2::ylab(paste("bin (by cell ", dimension, ")", sep="")) +
@@ -512,7 +498,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
     }
     if(is.numeric(cells)==TRUE&length(cells)>1){
       plot1 <- lapply(cells, function(x) ggplot2::ggplot(originalCells[originalCells$cell==x,]) +
-                        ggplot2::geom_raster(ggplot2::aes_string(x='frame', y='group', fill='values')) +
+                        ggplot2::geom_raster(ggplot2::aes(x = .data[["frame"]], y = .data[["group"]], fill = .data[["values"]])) +
                         ggplot2::theme_minimal() +
                         ggplot2::xlab("Time (frames)") +
                         ggplot2::ylab(paste("bin (by cell ", dimension, ")", sep="")) +
@@ -524,7 +510,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
     }
     if(is.numeric(cells)==TRUE&length(cells)==1){
       plot1 <- ggplot2::ggplot(originalCells[originalCells$cell==cells,]) +
-        ggplot2::geom_raster(ggplot2::aes_string(x='frame', y='group', fill='values')) +
+        ggplot2::geom_raster(ggplot2::aes(x = .data[["frame"]], y = .data[["group"]], fill = .data[["values"]])) +
         ggplot2::theme_minimal() +
         ggplot2::xlab("Time (frames)") +
         ggplot2::ylab(paste("bin (by cell ", dimension, ")", sep="")) +
@@ -547,7 +533,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
       }
         originalCells$grouping <- paste(originalCells$X_rot, originalCells$pointN, originalCells$values, sep="_")
         plot1 <- lapply(unique(originalCells$cell[order(originalCells$cell)]), function(x) ggplot2::ggplot(originalCells[originalCells$cell==x,]) +
-                          ggplot2::geom_polygon(ggplot2::aes_string(x='x_coords', y='y_coords', fill='values', group='grouping')) +
+                          ggplot2::geom_polygon(ggplot2::aes(x = .data[["x_coords"]], y = .data[["y_coords"]], fill = .data[["values"]], group = .data[["grouping"]])) +
                           ggplot2::theme_minimal() +
                           ggplot2::xlab("Time (frames)") +
                           ggplot2::ylab(paste(dimension, " (in ", measure, ")", sep="")) +
@@ -567,7 +553,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
       }
       originalCells$grouping <- paste(originalCells$X_rot, originalCells$pointN, originalCells$values, sep="_")
       plot1 <- lapply(cells, function(x) ggplot2::ggplot(originalCells[originalCells$cell==x,]) +
-                        ggplot2::geom_polygon(ggplot2::aes_string(x='x_coords', y='y_coords', fill='values', group='grouping')) +
+                        ggplot2::geom_polygon(ggplot2::aes(x = .data[["x_coords"]], y = .data[["y_coords"]], fill = .data[["values"]], group = .data[["grouping"]])) +
                         ggplot2::theme_minimal() +
                         ggplot2::xlab("Time (frames)") +
                         ggplot2::ylab(paste(dimension, " (in ", measure, ")", sep="")) +
@@ -585,7 +571,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
       }
       originalCells$grouping <- paste(originalCells$X_rot, originalCells$pointN, originalCells$values, sep="_")
       plot1 <- ggplot2::ggplot(originalCells[originalCells$cell==cells,]) +
-        ggplot2::geom_polygon(ggplot2::aes_string(x='x_coords', y='y_coords', fill='values', group='grouping')) +
+        ggplot2::geom_polygon(ggplot2::aes(x = .data[["x_coords"]], y = .data[["y_coords"]], fill = .data[["values"]], group = .data[["grouping"]])) +
         ggplot2::theme_minimal() +
         ggplot2::xlab("Time (frames)") +
         ggplot2::ylab(paste(dimension, " (in ", measure, ")", sep="")) +
@@ -600,7 +586,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
 
   if(percDiv==TRUE&sizeAV==FALSE){
     plot1 <- ggplot2::ggplot(originalCells) +
-      ggplot2::geom_raster(ggplot2::aes_string(x='frame', y='group', fill='values')) +
+      ggplot2::geom_raster(ggplot2::aes(x = .data[["frame"]], y = .data[["group"]], fill = .data[["values"]])) +
       ggplot2::theme_minimal() +
       ggplot2::xlab("Percentage of division") +
       ggplot2::ylab(paste("length (by cell ", dimension, ")", sep="")) +
@@ -619,7 +605,7 @@ bactKymo <- function(originalCells, timeD = FALSE, dimension = "length", bins=25
     originalCells$x_coords <- originalCells$x_coords*10
 
     plot1 <- ggplot2::ggplot(originalCells) +
-      ggplot2::geom_polygon(ggplot2::aes_string(x='x_coords', y='y_coords', fill='values', group='grouping')) +
+      ggplot2::geom_polygon(ggplot2::aes(x = .data[["x_coords"]], y = .data[["y_coords"]], fill = .data[["values"]], group = .data[["grouping"]])) +
       ggplot2::theme_minimal() +
       ggplot2::xlab("Percentage of division") +
       ggplot2::ylab(paste("length by cell ", dimension, "( in", measure, ")", sep="")) +

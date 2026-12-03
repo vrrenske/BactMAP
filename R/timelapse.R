@@ -154,8 +154,8 @@ plot_GrowthTime <- function(timelapse, divisionmarked=TRUE, facet_division=TRUE,
   timelapse$u <- timelapse[,variable]
   timelapse <- timelapse[timelapse$fulldivision==TRUE,]
   p <- ggplot2::ggplot(timelapse[!is.na(timelapse$division),],
-                       ggplot2::aes_string(x='percentage', y='u', color='growth')) +
-                        ggplot2::geom_line(ggplot2::aes_string(group='cell'), alpha=0.5) +
+                       ggplot2::aes(x = .data[["percentage"]], y = .data[["u"]], color = .data[["growth"]])) +
+                        ggplot2::geom_line(ggplot2::aes(group = .data[["cell"]]), alpha=0.5) +
                         ggplot2::theme_classic() +
                         ggplot2::ylab(variable)
   if(facet_division==TRUE){
@@ -170,10 +170,10 @@ plot_avGrowth <- function(timelapse, mean_by_percentage, variable="max.length"){
   timelapse$u <- timelapse[,variable]
   mean_by_percentage$u <- mean_by_percentage[,variable]
   mean_by_percentage$percentage_binned_num <- as.numeric(mean_by_percentage$percentage_binned)
-  p <- ggplot2::ggplot(timelapse[timelapse$fulldivision==TRUE&timelapse$growth!="none",], ggplot2::aes_string(x='percentage_binned', y='u')) + ggplot2::geom_jitter(alpha=0.8) +
+  p <- ggplot2::ggplot(timelapse[timelapse$fulldivision==TRUE&timelapse$growth!="none",], ggplot2::aes(x = .data[["percentage_binned"]], y = .data[["u"]])) + ggplot2::geom_jitter(alpha=0.8) +
                                                                       ggplot2::ylab(variable) +
                                                                       ggplot2::geom_line(data=mean_by_percentage,
-                                                                                         ggplot2::aes_string(x='percentage_binned_num', y='u'), color="orange", size=2) +
+                                                                                         ggplot2::aes(x = .data[["percentage_binned_num"]], y = .data[["u"]]), color="orange", linewidth=2) +
                                                                       ggplot2::theme_classic()
   return(p)
 }

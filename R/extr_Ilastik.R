@@ -8,6 +8,7 @@
 #'Save them with the names the software gives them ("*_Object Predictions.TIFF" and "_table.csv").
 #'
 getFilesIlastik <- function(directory,name_classes = c("attack", "inside"), smoothing = TRUE, mag = "No_PixelCorrection"){
+  need_pkgs(c("tiff", "terra", "deldir", if (smoothing) "smoothr"), "to import Ilastik masks")
 
   #get the directory if missing.
   if(missing(directory)){
@@ -18,52 +19,50 @@ getFilesIlastik <- function(directory,name_classes = c("attack", "inside"), smoo
   masks <- list.files(directory, pattern = "Object Predictions")
 
   tables <- list.files(directory, pattern = "table") %>%
-    lapply(function(x) read.csv(paste(directory, "/", x, sep="")))
+    lapply(function(x) utils::read.csv(paste(directory, "/", x, sep="")))
   tables <- lapply(c(1:length(tables)), function(x)perTable(x, tables))
   #change column names to standard bactmap names
   tables <- tables %>% dplyr::bind_rows() %>%
-    rename(cell = .data$object_id,
-           Xmid = .data$Center.of.the.object_0,
-           Ymid = .data$Center.of.the.object_1,
-           area = .data$Size.in.pixels,
-           class = .data$Predicted.Class)
+    dplyr::rename(cell = "object_id",
+                  Xmid = "Center.of.the.object_0",
+                  Ymid = "Center.of.the.object_1",
+                  area = "Size.in.pixels",
+                  class = "Predicted.Class")
   #continue with masks; read out
-  masks <- lapply(masks, function(x) raster::raster(tiff::readTIFF(paste(directory, "/", x, sep=""))))
+  masks <- lapply(masks, function(x) tiff::readTIFF(paste(directory, "/", x, sep="")))
   #check amount of pixels per image (NB function implies SQUARE images)
-  pixels <- masks[[1]]@ncols
-  #convert masks to polygons & smooths them if set to TRUE
-  pols <- lapply(masks, function(x) raster::rasterToPolygons(x, fun=function(x){x>0}, dissolve=TRUE))
+  pixels <- ncol(masks[[1]])
+  #convert masks to polygons (one feature per class value, coordinates 0-1) & smooth them if set to TRUE
+  pols <- lapply(masks, function(x) {
+    r <- terra::rast(x, extent = terra::ext(0, 1, 0, 1))
+    r[r <= 0] <- NA
+    terra::as.polygons(r, dissolve = TRUE)
+  })
   if(smoothing==TRUE){
-    pols <- lapply(pols, function(x) smoothr::smooth(x, method="ksmooth", smoothness=4, n=2))
+    pols <- lapply(pols, function(x) suppressWarnings(smoothr::smooth(x, method="ksmooth", smoothness=4, n=2)))
   }
 
   # per class input (standard "attack" and "inside"): turn separate polygon data points to one single data frame containing X, Y coordinates, frame, cell identifier & class.
-  if(length(name_classes)>1){
-    eachpol <- lapply(c(1:length(name_classes)), function(n)
-      lapply(c(1:length(pols)), function(y) lapply(c(1:length(pols[[y]]@polygons[[n]]@Polygons)), function(x) data.frame(X= pols[[y]]@polygons[[n]]@Polygons[[x]]@coords[,1],
-                                                                                                                                Y= pols[[y]]@polygons[[n]]@Polygons[[x]]@coords[,2],
-                                                                                                                                frame = y,
-                                                                                                                                cellIDpol = x,
-                                                                                                                                class = name_classes[n]))) %>% bind_rows()) %>%
-      bind_rows()
-  }else{
-    eachpol <- lapply(c(1:length(pols)), function(y) lapply(c(1:length(pols[[y]]@polygons[[1]]@Polygons)), function(x) data.frame(X= pols[[y]]@polygons[[1]]@Polygons[[x]]@coords[,1],
-                                                                                                                                                Y= pols[[y]]@polygons[[1]]@Polygons[[x]]@coords[,2],
-                                                                                                                                                frame = y,
-                                                                                                                                                cellIDpol = x,
-                                                                                                                                                class = name_classes))) %>%
-      bind_rows()
-  }
+  eachpol <- lapply(seq_along(name_classes), function(n)
+    lapply(seq_along(pols), function(y) {
+      rings <- class_rings(pols[[y]], n)
+      lapply(seq_along(rings), function(x) data.frame(X = rings[[x]][, "x"],
+                                                     Y = rings[[x]][, "y"],
+                                                     frame = y,
+                                                     cellIDpol = x,
+                                                     class = name_classes[n]))
+    }) %>% unlist(recursive = FALSE) %>% dplyr::bind_rows()
+  ) %>% dplyr::bind_rows()
 
   #polygon conversion puts data from 0-->1 so correcting for the amount of pixels. + the image is flipped, so also flipping the Y axis.
   eachpol <- eachpol %>%
-    dplyr::mutate(X = X*pixels,
-                    Y = ((Y*pixels)*-1)+pixels)
+    dplyr::mutate(X = .data$X*pixels,
+                  Y = ((.data$Y*pixels)*-1)+pixels)
 
   #average the x/y coordinates of the outlines to get one single point referring to it.
   av <- eachpol %>%
-    dplyr::group_by(frame, cellIDpol, class) %>%
-    dplyr::summarize(X=mean(X), Y=mean(Y)) %>% dplyr::ungroup()
+    dplyr::group_by(.data$frame, .data$cellIDpol, .data$class) %>%
+    dplyr::summarize(X=mean(.data$X), Y=mean(.data$Y), .groups = "drop")
 
 
   #find corresponding spot (some subgrouping to make sure each calculation is not done too often)
@@ -77,27 +76,27 @@ getFilesIlastik <- function(directory,name_classes = c("attack", "inside"), smoo
 
   #add cell identifier to original X/Y coordinate set
   eachpol <- eachpol %>%
-    left_join(av) %>%
-    right_join(tables) %>%
-    mutate(cellID = paste(.data$frame, .data$cell, .data$class, sep="_")) %>%
-    select(-.data$cellIDpol) %>%
-    filter(!is.na(.data$X))
+    dplyr::left_join(av, by = c("frame", "cellIDpol", "class")) %>%
+    dplyr::right_join(tables, by = c("frame", "class", "cell")) %>%
+    dplyr::mutate(cellID = paste(.data$frame, .data$cell, .data$class, sep="_")) %>%
+    dplyr::select(-"cellIDpol") %>%
+    dplyr::filter(!is.na(.data$X))
 
 
   #add length and width of the minimal bounding box. note: bbox-dimensions, to properly discern length and width a medial axis / real mesh calculation would be much better!!
-  bblist <- lapply(unique(eachpol$cellID), function(x) as.numeric(suppressWarnings(shotGroups::getMinBBox(data.frame(x= eachpol[eachpol$cellID==x,]$X, y=eachpol[eachpol$cellID==x,]$Y))[c("width","height")])))
+  bblist <- lapply(unique(eachpol$cellID), function(x) as.numeric(min_bbox(eachpol[eachpol$cellID==x,]$X, eachpol[eachpol$cellID==x,]$Y)[c("width","height")]))
   lengthlist <- lapply(c(1:length(bblist)), function(x) max(bblist[[x]]))
   widthlist <- lapply(c(1:length(bblist)), function(x) min(bblist[[x]]))
   MESH <- data.frame("cellID"=unique(eachpol$cellID), "max.length" = unlist(lengthlist), "max.width"=unlist(widthlist)) %>%
-    right_join(eachpol) %>%
-    arrange(.data$max.length) %>%
-    mutate(num = row_number()) %>% meshTurn()
+    dplyr::right_join(eachpol, by = "cellID") %>%
+    dplyr::arrange(.data$max.length) %>%
+    dplyr::mutate(num = dplyr::row_number()) %>% meshTurn()
 
   midLine <- lapply(unique(MESH$cellID), function(x) make_Axis(MESH[MESH$cellID==x,])) %>% dplyr::bind_rows()
 
-  MESH <- MESH %>% select(-.data$max.length) %>%
-    dplyr::left_join(distinct(midLine[,c("cell","frame", "class", "max.length")])) %>%
-    filter(.data$max.length<3*median(.data$max.length))
+  MESH <- MESH %>% dplyr::select(-"max.length") %>%
+    dplyr::left_join(dplyr::distinct(midLine[,c("cell","frame", "class", "max.length")]), by = c("cell", "frame", "class")) %>%
+    dplyr::filter(.data$max.length<3*stats::median(.data$max.length))
   outlist <- list()
   outlist$mesh <- MESH
   outlist$midLines <- midLine
@@ -112,6 +111,15 @@ getFilesIlastik <- function(directory,name_classes = c("attack", "inside"), smoo
 
 }
 
+# Outer rings (matrices with columns x, y) of every separate polygon of class
+# number `n` in a SpatVector with one feature per class value. Holes are skipped.
+class_rings <- function(pols, n){
+  if(n > nrow(pols)) return(list())
+  g <- terra::geom(terra::disagg(pols[n]))
+  g <- g[g[, "hole"]==0, , drop=FALSE]
+  lapply(split(seq_len(nrow(g)), g[, "geom"]), function(i) g[i, c("x", "y"), drop=FALSE])
+}
+
 #make data frame of each table including the frame number.
 perTable <- function(x, tables){
   tables <- tables[[x]]
@@ -122,11 +130,11 @@ perTable <- function(x, tables){
 
 
 polyPerFrameClass <- function(av, tables){
-  pplist <- sp::point.in.polygon(point.x = av$X, point.y=av$Y, pol.x = c(rep(tables$Bounding.Box.Maximum_0, 2), rep(tables$Bounding.Box.Minimum_0, 2)), pol.y= c(tables$Bounding.Box.Maximum_1, tables$Bounding.Box.Minimum_1, tables$Bounding.Box.Minimum_1, tables$Bounding.Box.Maximum_1))
+  pplist <- point_in_polygon(point.x = av$X, point.y=av$Y, pol.x = c(rep(tables$Bounding.Box.Maximum_0, 2), rep(tables$Bounding.Box.Minimum_0, 2)), pol.y= c(tables$Bounding.Box.Maximum_1, tables$Bounding.Box.Minimum_1, tables$Bounding.Box.Minimum_1, tables$Bounding.Box.Maximum_1))
   av$pp <- pplist
   av <- av[av$pp==1,]
   av$cell <- tables$cell
-  av <- av %>% dplyr::select(-.data$X, -.data$Y)
+  av <- av %>% dplyr::select(-"X", -"Y")
   return(av[av$pp==1,])
 }
 
@@ -148,12 +156,12 @@ make_Axis <- function(oneCell){
   vD <- deldir::deldir(oneCell$X_rot, oneCell$Y_rot)$dirsgs
   ##take only the vertices that are not on the edge of the diagram (in practice, the ones inside the cell)
   vD <- vD[vD$bp2==TRUE,] %>%
-    select(.data$x1, .data$y1) %>%
-    distinct() %>%
-    filter(.data$x1>quantile(.data$x1, c(0.25))) %>%
-    filter(.data$x1<quantile(.data$x1, c(0.75)))
+    dplyr::select("x1", "y1") %>%
+    dplyr::distinct() %>%
+    dplyr::filter(.data$x1>stats::quantile(.data$x1, c(0.25))) %>%
+    dplyr::filter(.data$x1<stats::quantile(.data$x1, c(0.75)))
 
-  vDp <- data.frame(predict(smooth.spline(vD$x1, vD$y1), seq(min(oneCell$X_rot), max(oneCell$X_rot), by=0.4))) %>%
+  vDp <- data.frame(stats::predict(stats::smooth.spline(vD$x1, vD$y1), seq(min(oneCell$X_rot), max(oneCell$X_rot), by=0.4))) %>%
     dplyr::mutate(cell=unique(oneCell$cell),
                   frame= unique(oneCell$frame),
                   class=unique(oneCell$class),
@@ -162,4 +170,3 @@ make_Axis <- function(oneCell){
   return(vDp)
 
 }
-

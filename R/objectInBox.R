@@ -10,8 +10,8 @@ objectInBox <- function(objectdata, meshdata, mag = "No_PixelCorrection"){
   object_rel <- spotsInBox(objectdata, meshdata, Xs="ob_x", Ys="ob_y")$spots_relative
 
   object_rel <- object_rel %>%
-    dplyr::rename(ob_x = .data$x,
-                  ob_y = .data$y) %>%
+    dplyr::rename(ob_x = "x",
+                  ob_y = "y") %>%
     dplyr::right_join(objectdata) %>%
     dplyr::mutate(obID = as.character(.data$obID)) %>%
     dplyr::group_by(.data$obID) %>%
@@ -25,7 +25,7 @@ objectInBox <- function(objectdata, meshdata, mag = "No_PixelCorrection"){
                   cell = mean(.data$cell, na.rm=T)
                   ) %>%
     dplyr::ungroup() %>%
-    dplyr::select(-.data$l, -.data$d) %>%
+    dplyr::select(-dplyr::all_of(c("l", "d"))) %>%
     dplyr::group_by(.data$cell) %>%
     dplyr::mutate(obnum = dplyr::dense_rank(.data$obID)) %>%
     dplyr::ungroup()

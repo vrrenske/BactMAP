@@ -12,10 +12,7 @@
 
 ##extract cellList as a data frame with lists of data for the mesh, spots, etc.
 extr_OuftiCellList <- function(matfile){
-  if (!requireNamespace("R.matlab", quietly = TRUE)) {
-    inp <- readline("Package 'R.matlab' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("R.matlab")}else{stop("Canceled")}
-  }
+  need_pkgs("R.matlab", "to read Oufti .mat files")
   matlist <- R.matlab::readMat(matfile)
   matcellList <- matlist$cellList[[1]]
   matcelnums <- matlist$cellList[[2]]
@@ -33,9 +30,9 @@ extr_OuftiCellList <- function(matfile){
       }
 
     }
-    cellList[[n]] <- do.call(plyr::rbind.fill, cellListN)
+    cellList[[n]] <- rbind_fill(cellListN)
   }
-  cellList <- do.call(plyr::rbind.fill, cellList)
+  cellList <- rbind_fill(cellList)
   return(cellList)
 }
 
@@ -192,6 +189,7 @@ extr_Oufti <- function(matfile, mag="No_PixelCorrection", phylo=FALSE, cellList=
   ##optional (default = OFF) add genealogy information as phylo objects.
   if(phylo == TRUE){
     if(length(cellList1$descendants)>1){
+      need_pkgs("ape", "to build cell genealogies")
       message("Getting phylogenies from ancestor/descendants information...")
       cellList1$parent <- as.numeric(lapply(cellList1$ancestors, function(x) utils::tail(as.numeric(x), n=1)))
       cellList1$parent[is.na(cellList1$parent)] <- 0

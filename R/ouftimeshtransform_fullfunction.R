@@ -224,11 +224,11 @@ perObject <- function(i, dat3){
     dplyr::filter(!is.na(.data$ob_y)) %>%
     dplyr::mutate(obnum = i,
                   obpath = dplyr::row_number())
-  bbox <- shotGroups::getMinBBox(data.frame(point.x= datpart$ob_x, point.y=datpart$ob_y))
+  bbox <- min_bbox(datpart$ob_x, datpart$ob_y)
   datpart <- datpart %>%
     dplyr::mutate(obwidth = min(c(bbox$height, bbox$width)),
            oblength = max(c(bbox$height, bbox$width)),
-           obarea = sp::Polygon(data.frame(x=datpart$ob_x, y=datpart$ob_y))@area)
+           obarea = polygon_area(datpart$ob_x, datpart$ob_y))
   return(datpart)
 }
 

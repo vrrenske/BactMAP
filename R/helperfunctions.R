@@ -44,27 +44,25 @@ onePerCell <- function(inputframe, by=c("cell","frame")){
                           "Yrot_micron"
   )]
 
-  inputframe <- inputframe %>% dplyr::select(cols)
+  inputframe <- inputframe %>% dplyr::select(dplyr::all_of(cols))
 
-  for(n in by){
-    inputframe <- inputframe %>% dplyr::group_by(.data[[n]], add=TRUE)
-  }
-
-
+  inputframe <- inputframe %>% dplyr::group_by(dplyr::across(dplyr::all_of(by)))
 
   #summarize
   inputframe_num <- inputframe %>%
-    dplyr::summarize_if(is.double, list(mean = mean, sd=stats::sd)) %>%
-    dplyr::ungroup()
+    dplyr::summarise(dplyr::across(tidyselect::where(is.double),
+                                   list(mean = mean, sd = stats::sd)),
+                     .groups = "drop")
   inputframe_num <- inputframe_num[,colSums(inputframe_num!=0)>0]
 
   inputframe_char <- inputframe %>%
-    dplyr::mutate_if(is.factor, as.character) %>%
-    dplyr::summarize_if(is.character, dplyr::funs(dplyr::first))
-  inputframe_out <- dplyr::full_join(inputframe_num, inputframe_char) %>% dplyr::ungroup()
+    dplyr::mutate(dplyr::across(tidyselect::where(is.factor), as.character)) %>%
+    dplyr::summarise(dplyr::across(tidyselect::where(is.character), dplyr::first),
+                     .groups = "drop")
+  inputframe_out <- dplyr::full_join(inputframe_num, inputframe_char, by = by)
 
   #check for ambiguous stuff
-  chcar <- inputframe_char %>% dplyr::ungroup() %>% dplyr::select_if(is.character) %>% colnames()
+  chcar <- inputframe_char %>% dplyr::select(tidyselect::where(is.character)) %>% colnames()
   message(paste("Character columns : '", chcar, "' are not used to subset this dataset and instead only the first occuring
                 variable of each column per group was kept. To subset by these columns, add them to the input parameter 'by'.",
                 collapse = " "))
@@ -125,17 +123,7 @@ getPixels2um <- function(){
 ##merge spotfiles with only raw coordinates with mesh file with only raw data. add mesh length/width while on it.
 #' @export
 spotsInBox <- function(spotdata, meshdata, Xs = "x", Ys = "y", Xm = "X", Ym = "Y", meshInOutput=FALSE){
-  if (!requireNamespace("shotGroups", quietly = TRUE)) {
-    inp <- readline("Package 'shotGroups' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("shotGroups")}else{stop("Canceled")}
-  }
-  if (!requireNamespace("sp", quietly = TRUE)) {
-    inp <- readline("Package 'sp' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("sp")}else{stop("Canceled")}
-  }
-
    #rewrite colnames if not the same as suggested
-  pb <- utils::txtProgressBar(min=0, max=100, title="Total Progress SpotsInBox:")
   if(Xs!="x"){
     colnames(spotdata)[colnames(spotdata)==Xs] <- "x"
   }
@@ -154,53 +142,29 @@ spotsInBox <- function(spotdata, meshdata, Xs = "x", Ys = "y", Xm = "X", Ym = "Y
 
   if("length"%in%colnames(meshdata)==T){a <- 1}
   if("length"%in%colnames(meshdata)==F){a<-2} #if length and max width are already defined, don't touch them.
-  utils::setTxtProgressBar(pb, 5)
 
-#for-loop to re-write
-  #cellframe_meshdata <- paste(meshdata$cell, meshdata$frame, sep="_")
- # o <- meshdata %>%
-  #  dplyr::group_by(.data$frame, .data$cell) %>%
- #   getSpotsInBox(spotdatap = spotdata[spotdata$frame==meshdata$frame,],
-       #           u=u,
-     #             a=a,
-       #           returnMESH = FALSE)
-
-
-  if (!requireNamespace("pbapply", quietly = TRUE)) {
-    o <- lapply(unique(meshdata$frame), function(x) lapply(unique(meshdata[meshdata$frame==x,]$cell), function(y) getSpotsInBox(meshp=meshdata[meshdata$frame==x&meshdata$cell==y,],
+  o <- lapply_progress(unique(meshdata$frame), function(x) lapply(unique(meshdata[meshdata$frame==x,]$cell), function(y) getSpotsInBox(meshp=meshdata[meshdata$frame==x&meshdata$cell==y,],
                                                                                                                                 spotdatap=spotdata[spotdata$frame==x,],
                                                                                                                                 u,
                                                                                                                                 a,
-                                                                                                                                returnMESH=meshInOutput)))
-  }
-  if (requireNamespace("pbapply", quietly = TRUE)) {
-    o <- pbapply::pblapply(unique(meshdata$frame), function(x) lapply(unique(meshdata[meshdata$frame==x,]$cell), function(y) getSpotsInBox(meshp=meshdata[meshdata$frame==x&meshdata$cell==y,],
-                                                                                                                     spotdatap=spotdata[spotdata$frame==x,],
-                                                                                                                     u,
-                                                                                                                   a,
-                                                                                                                   returnMESH=meshInOutput)))
-  }
-
-  utils::setTxtProgressBar(pb, 45)
+                                                                                                                                returnMESH=meshInOutput)),
+                       label = "Matching spots to cells")
 
   outs <- list()
   outs$spots_relative <- do.call('rbind', lapply(o, function(x) do.call('rbind', lapply(x, function(y) y$REP))))
-  utils::setTxtProgressBar(pb,65)
   names(outs) <- c("spots_relative")
 
   if(meshInOutput==TRUE){
     outs$mesh <-  do.call('rbind', lapply(o, function(x) do.call('rbind', lapply(x, function(y) y$MESH))))
-    utils::setTxtProgressBar(pb, 85)
     names(outs) <- c("spots_relative", "mesh")
   }
-  utils::setTxtProgressBar(pb, 100)
   return(outs) #return datasets as list of dataframes
 
 }
 
 getSpotsInBox <- function(meshp, spotdatap, u, a, returnMESH=FALSE){
 
-  box <- suppressWarnings(shotGroups::getMinBBox(data.frame(x= meshp$X, y=meshp$Y))) #bounding box of cell
+  box <- min_bbox(meshp$X, meshp$Y) #bounding box of cell
   lengthwidth <- c(box$width, box$height)
 
   if(u==2){
@@ -210,7 +174,7 @@ getSpotsInBox <- function(meshp, spotdatap, u, a, returnMESH=FALSE){
     meshp$max.length <- max(lengthwidth) #take length/width if not already defined
   }
 
-  pinps <- suppressWarnings(sp::point.in.polygon(spotdatap$x, spotdatap$y, meshp$X,meshp$Y)) #find spot/object coordinates inside cell
+  pinps <- point_in_polygon(spotdatap$x, spotdatap$y, meshp$X,meshp$Y) #find spot/object coordinates inside cell
   pinps <- data.frame("x"=spotdatap$x, "y"=spotdatap$y, "pip"=pinps)
   if(nrow(pinps)>0){
     pinps <- pinps[pinps$pip==1,]
@@ -312,19 +276,10 @@ turnraws <- function(rawdatafile, i, n, mp, angle){
 }
 
 turncell <- function(MESHp, u, rawdatafile, a, n, i, ars){
-  if (!requireNamespace("shotGroups", quietly = TRUE)) {
-
-    inp <- readline("Package 'shotGroups' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("shotGroups")}else{stop("Canceled")}
-  }
-  if (!requireNamespace("sp", quietly = TRUE)) {
-    inp <- readline("Package 'sp' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("sp")}else{stop("Canceled")}
-  }
-  box <- suppressWarnings(shotGroups::getMinBBox(data.frame(x= MESHp$X, y=MESHp$Y))) #bounding box of cell
+  box <- min_bbox(MESHp$X, MESHp$Y) #bounding box of cell
   lengthwidth <- c(box$width, box$height)
   if(ars==2){
-    MESHp$area <- sp::Polygon(cbind(x=MESHp$X, y=MESHp$Y))@area
+    MESHp$area <- polygon_area(MESHp$X, MESHp$Y)
   }
   if(u==2){
     MESHp$max.width <- min(lengthwidth)
@@ -382,8 +337,6 @@ turncell <- function(MESHp, u, rawdatafile, a, n, i, ars){
 
 
   if(!missing(rawdatafile)){
-    message(paste("Turning raw data for cell", n))
-
     rawr <- turnraws(rawdatafile, i, n, mp, angle)
     return(list(mesh=MESHp, rawdat=rawr))
   }
@@ -407,8 +360,8 @@ meshTurn <- function(MESH, Xm="X", Ym="Y", rawdatafile){
   Mlist <- list()
 
   #if length and max width are already defined, don't touch them.
-  for(i in unique(MESH$frame)){ #per frame
-    print(paste("Turning meshes for frame", i))
+  for(i in cli::cli_progress_along(unique(MESH$frame), name = "Turning cells")){ #per frame
+    i <- unique(MESH$frame)[i]
     M <- MESH[MESH$frame==i,]
     if(!missing(rawdatafile)){
       Mlistboth <- lapply(unique(M$cell), function(x) turncell(M[M$cell==x,], u, rawdatafile,a, x, i, ars=ars))
@@ -526,25 +479,16 @@ spotMR <- function(dat){
 }
 
 centrefun <- function(dat, xie="ob_x", yie="ob_y"){
-  if (!requireNamespace("shotGroups", quietly = TRUE)) {
-    inp <- readline("Package 'shotGroups' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("shotGroups")}else{stop("Canceled")}
-  }
   dat <- dat[!is.na(dat$ob_x),]
   dat$centre_x <- NA
   dat$centre_y <- NA
-  if (requireNamespace("pbapply", quietly = TRUE)) {
-  dat <- do.call('rbind', pbapply::pblapply(unique(dat$obID), function(x) takeObjectCentre(dat[dat$obID==x,], xie, yie)))
-  }
-  if (!requireNamespace("pbapply", quietly = TRUE)) {
-    dat <- do.call('rbind', lapply(unique(dat$obID), function(x) takeObjectCentre(dat[dat$obID==x,], xie, yie)))
-  }
+  dat <- do.call('rbind', lapply_progress(unique(dat$obID), function(x) takeObjectCentre(dat[dat$obID==x,], xie, yie),
+                                          label = "Finding object centres"))
   return(dat)
 }
 
 takeObjectCentre <- function(dat, xie, yie){
-  woei <- as.matrix(dat[c(xie, yie)])
-  cen <- shotGroups::getMinCircle(woei)$ctr
+  cen <- min_circle_centre(dat[[xie]], dat[[yie]])
   dat$centre_x <- cen[1]
   dat$centre_y <- cen[2]
   return(dat)
@@ -565,7 +509,7 @@ midobject <- function(MESH, OBJ, p2um){
                   Dum = .data$xccor * sin(.data$angle)+.data$yccor*cos(.data$angle),
                   ob_out_x = .data$xcorcor * cos(.data$angle) - .data$ycorcor * sin(.data$angle),
                   ob_out_y = .data$xcorcor * sin(.data$angle) + .data$ycorcor * cos(.data$angle)) %>%
-    dplyr::select(.data$frame, .data$cell, .data$obpath, .data$obnum, .data$obID, .data$max.length, .data$max.width, .data$Dum, .data$Lmid, .data$ob_out_x, .data$ob_out_y) %>%
+    dplyr::select(dplyr::all_of(c("frame", "cell", "obpath", "obnum", "obID", "max.length", "max.width", "Dum", "Lmid", "ob_out_x", "ob_out_y"))) %>%
     dplyr::distinct() %>%
     dplyr::mutate(num = dplyr::dense_rank(.data$max.length)) %>%
     LimDum(p2um) %>%
@@ -659,7 +603,7 @@ orientCells <- function(dataTurn, cellData, removeNonOriented = FALSE){
     if("l"%>%colnames(dataTurn)){
       #rename l & d
       dataTurn <- dataTurn %>%
-        dplyr::rename(Lmid=.data$l, Dum = .data$d)
+        dplyr::rename(Lmid = "l", Dum = "d")
     }
   }
   #in case of objects
@@ -683,7 +627,7 @@ orientCells <- function(dataTurn, cellData, removeNonOriented = FALSE){
       dplyr::mutate(pol = mean(.data$pol)) %>%
       dplyr::mutate(pol = dplyr::if_else(.data$pol==-1|.data$pol==1, .data$pol, 0, 0))
     dataTurn <- dataTurn %>%
-      dplyr::select(-.data$pol) %>%
+      dplyr::select(-"pol") %>%
       dplyr::left_join(dataSmall)
   }
 
@@ -692,7 +636,7 @@ orientCells <- function(dataTurn, cellData, removeNonOriented = FALSE){
   }
 
   listPol <- dataTurn %>%
-    dplyr::select(.data$frame, .data$cell, .data$pol)
+    dplyr::select(dplyr::all_of(c("frame", "cell", "pol")))
 
   dataTurn <- turnEach(dataTurn)
 
@@ -718,7 +662,7 @@ turnEach <- function(partCD, listPol){
         stop("The spot dataframe does not contain relative localizations. Please add a spots_relative dataframe.")
       }
       partCD <- partCD %>%
-        dplyr::rename(Lmid = .data$l, Dum = .data$d)
+        dplyr::rename(Lmid = "l", Dum = "d")
     }
   }
   if("obID"%in%colnames(partCD)){

@@ -24,17 +24,25 @@ readallsegcells <- function(frames, loc, startframe){
 #getting the cell mask out of the cell lists
 celmask <- function(matf, n, b){
   ras <- matf$CellA[[n]][[1]][[4]]
-  ras[ras==0] <- NA
-  ras <- raster::raster(ras,
-                        xmn=min(matf$CellA[[n]][[1]][[2]]),
-                        xmx = max(matf$CellA[[n]][[1]][[2]]),
-                        ymn = min(matf$CellA[[n]][[1]][[3]]),
-                        ymx = max(matf$CellA[[n]][[1]][[3]])
-  )
-  rasp <- raster::rasterToPolygons(ras, dissolve=TRUE)
-  rasp <- as.data.frame(rasp@polygons[[1]]@Polygons[[1]]@coords)
+  rasp <- mask_outline(ras,
+                       xmn=min(matf$CellA[[n]][[1]][[2]]),
+                       xmx = max(matf$CellA[[n]][[1]][[2]]),
+                       ymn = min(matf$CellA[[n]][[1]][[3]]),
+                       ymx = max(matf$CellA[[n]][[1]][[3]]))
   rasp$frame <- (n-1+as.numeric(b))
   return(rasp)
+}
+
+# Outer outline (data frame x, y) of the non-zero pixels of a mask matrix placed
+# in the given extent. Replaces raster::rasterToPolygons(dissolve = TRUE).
+mask_outline <- function(mask, xmn, xmx, ymn, ymx){
+  need_pkgs("terra", "to convert cell masks to outlines")
+  mask[mask==0] <- NA
+  r <- terra::rast(mask, extent = terra::ext(xmn, xmx, ymn, ymx))
+  pol <- terra::as.polygons(r, dissolve=TRUE)
+  g <- terra::geom(pol)
+  g <- g[g[, "geom"]==1 & g[, "part"]==1 & g[, "hole"]==0, c("x", "y"), drop=FALSE]
+  as.data.frame(g)
 }
 
 getallmaskstime <- function(matf){
@@ -139,22 +147,7 @@ extr_SuperSeggerCells <- function(loc, frames, mag, timelapse=FALSE, startframe=
   if(paste(loc, "/xy", startframe, sep="")%in%list.dirs(loc)==FALSE){
     stop(paste("Cannot find SuperSegger output folder(s) starting with 'xy' in the directory '", loc, "'. Please make sure to set the correct path in variable 'loc'", sep=""))
   }
-  if (!requireNamespace("R.matlab", quietly = TRUE)) {
-    inp <- readline("Package 'R.matlab' and 'raster' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(!requireNamespace("rgeos", quietly=TRUE)){
-      message("Installing 'raster' dependency 'rgeos'..")
-      utils::install.packages("rgeos")
-    }
-    if(inp=="y"|inp=="Y"){utils::install.packages(c("R.matlab", "raster"))}else{stop("Canceled")}
-  }
-  if (!requireNamespace("raster", quietly = TRUE)) {
-    inp <- readline("Package 'raster' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("raster")}else{stop("Canceled")}
-  }
-  if(!requireNamespace("rgeos", quietly=TRUE)){
-    message("Installing 'rgeos'..")
-    utils::install.packages("rgeos")
-  }
+  need_pkgs(c("R.matlab", "terra"), "to read SuperSegger cell files")
 
   segcells <- readallsegcells(frames=frames, loc=loc, startframe = startframe)
   segmasks <- getallmasks(segcells)

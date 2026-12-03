@@ -9,10 +9,6 @@
 ##MicrobeJ
 
 extr_MicrobeJMESH <- function(dataloc, sep=",", extracols){
-  if (!requireNamespace("shotGroups", quietly = TRUE)) {
-    inp <- readline("Package 'shotGroups' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("shotGroups")}else{stop("Canceled")}
-  }
   MESH <- utils::read.csv(dataloc, header=T, sep=sep)
   meshL <- list()
   meshL$cellList <- MESH
@@ -22,7 +18,7 @@ extr_MicrobeJMESH <- function(dataloc, sep=",", extracols){
       if("X"%in%colnames(MESH)){
         MESH$X <- NULL
       }
-      MESH <- dplyr::rename(MESH, X = .data$COORD.x, Y=.data$COORD.y)
+      MESH <- dplyr::rename(MESH, X = "COORD.x", Y = "COORD.y")
     }else{
       stop("Cannot find X/Y coordinates. BactMAP recognizes the coordinate names 'COORD.x' and 'COORD.y', as well as the names 'X' and 'Y'. Please check your contour CSV and change the names of the coordinate variables accordingly")
     }
@@ -41,7 +37,7 @@ extr_MicrobeJMESH <- function(dataloc, sep=",", extracols){
         dplyr::group_by(.data$X, .data$Y, .data$POSITION) %>%
         dplyr::mutate(NAME = dplyr::nth(.data$NAME, 1)) %>%
         dplyr::ungroup() %>%
-        dplyr::rename(NAME.id = .data$NAME)
+        dplyr::rename(NAME.id = "NAME")
       IDlist <- data.frame(NAME.id = unique(MESH$NAME.id), cell = c(1:length(unique(MESH$NAME.id))))
     }else{
       stop("Can not find the cell indicator. Please check your MicrobeJ CSV and make sure to save it including the column 'NAME' or 'NAME.id'")
@@ -49,13 +45,13 @@ extr_MicrobeJMESH <- function(dataloc, sep=",", extracols){
   }
 
 
-  MESH <- dplyr::left_join(MESH, IDlist)
-  MESH <- dplyr::rename(MESH, frame = .data$POSITION, cellID = .data$NAME.id)
+  MESH <- dplyr::left_join(MESH, IDlist, by = "NAME.id")
+  MESH <- dplyr::rename(MESH, frame = "POSITION", cellID = "NAME.id")
 
   if(!missing(extracols)){
     MESHi <- MESH %>%
-      dplyr::select(extracols, .data$cellID) %>%
-      tidyr::drop_na(extracols) %>%
+      dplyr::select(dplyr::all_of(c(extracols, "cellID"))) %>%
+      tidyr::drop_na(dplyr::all_of(extracols)) %>%
       dplyr::distinct()
     MESH <- dplyr::distinct(MESH[,c("X", "Y", "cell", "frame", "cellID")]) %>%
       dplyr::left_join(MESHi)
@@ -64,7 +60,7 @@ extr_MicrobeJMESH <- function(dataloc, sep=",", extracols){
     MESH <- dplyr::distinct(MESH[,c("X", "Y", "cell", "frame", "cellID")])
     }
 
-  bblist <- lapply(unique(MESH$cellID), function(x) as.numeric(suppressWarnings(shotGroups::getMinBBox(data.frame(x= MESH[MESH$cellID==x,]$X, y=MESH[MESH$cellID==x,]$Y))[c("width","height")])))
+  bblist <- lapply(unique(MESH$cellID), function(x) as.numeric(min_bbox(MESH[MESH$cellID==x,]$X, MESH[MESH$cellID==x,]$Y)[c("width","height")]))
   lengthlist <- lapply(c(1:length(bblist)), function(x) max(bblist[[x]]))
   widthlist <- lapply(c(1:length(bblist)), function(x) min(bblist[[x]]))
   MESHb <- data.frame("cellID"=unique(MESH$cellID), "max.length" = unlist(lengthlist), "max.width"=unlist(widthlist))
@@ -104,16 +100,16 @@ extr_MicrobeJSpots <- function(spotloc ,mag, sep=","){
     SPOTS$y <- as.numeric(as.character(SPOTS$LOCATION.y))/unlist(get(magnificationList, envir=magEnv)[mag])
   }else{
     if("LOCATION"%in%colnames(SPOTS)){
-      SPOTS$x <- as.numeric(t(data.frame(strsplit(stringr::str_sub(SPOTS$LOCATION,2,-2),";"))[1,]))
-      SPOTS$y <- as.numeric(t(data.frame(strsplit(stringr::str_sub(SPOTS$LOCATION,2,-2),";"))[2,]))
+      SPOTS$x <- as.numeric(t(data.frame(strsplit(substr(SPOTS$LOCATION, 2, nchar(SPOTS$LOCATION)-1),";"))[1,]))
+      SPOTS$y <- as.numeric(t(data.frame(strsplit(substr(SPOTS$LOCATION, 2, nchar(SPOTS$LOCATION)-1),";"))[2,]))
     }else{
       if("COORD.x"%in%colnames(SPOTS)){
         SPOTS$x <- as.numeric(as.character(SPOTS$COORD.x))/unlist(get(magnificationList, envir=magEnv)[mag])
         SPOTS$y <- as.numeric(as.character(SPOTS$COORD.y))/unlist(get(magnificationList, envir=magEnv)[mag])
       }else{
         if("COORD"%in%colnames(SPOTS)){
-          SPOTS$x <- as.numeric(t(data.frame(strsplit(stringr::str_sub(SPOTS$COORD,2,-2),";"))[1,]))
-          SPOTS$y <- as.numeric(t(data.frame(strsplit(stringr::str_sub(SPOTS$COORD,2,-2),";"))[2,]))
+          SPOTS$x <- as.numeric(t(data.frame(strsplit(substr(SPOTS$COORD, 2, nchar(SPOTS$COORD)-1),";"))[1,]))
+          SPOTS$y <- as.numeric(t(data.frame(strsplit(substr(SPOTS$COORD, 2, nchar(SPOTS$COORD)-1),";"))[2,]))
         }else{
           stop("X/Y positions of Maxima not found. Make sure to include the column 'LOCATION', 'COORD', or the colums 'LOCATION.x' and 'LOCATION.y' or 'COORD.x' and 'COORD.y' in your MicrobeJ CSV file")
         }
@@ -252,7 +248,7 @@ extr_MicrobeJ <- function(dataloc,
     colnames(objectsout)[colnames(objectsout)=="cellID"] <- "obID"
     colnames(objectsout)[colnames(objectsout)=="max.length"] <- "oblength"
     colnames(objectsout)[colnames(objectsout)=="max.width"] <- "obwidth"
-    objectsout <- objectsout  %>% dplyr::group_by(.data$obID) %>% dplyr::mutate(obarea=sp::Polygon(cbind(.data$ob_x, .data$ob_y))@area) %>% dplyr::ungroup()
+    objectsout <- objectsout  %>% dplyr::group_by(.data$obID) %>% dplyr::mutate(obarea=polygon_area(.data$ob_x, .data$ob_y)) %>% dplyr::ungroup()
     objectsout$cell <- NULL
     objectsout$num <- NULL
     pathframe <- do.call('rbind',lapply(unique(objectsout$obID), function(x) data.frame("obID"=x, "obpath"=c(1:nrow(objectsout[objectsout$obID==x,])))))
@@ -424,11 +420,11 @@ extr_ObjectJ <- function(dataloc,
   oj <- oj[!is.na(oj$CellAxis),]
 
   #combine all x/y axes of the bounding boxes around the cells.
-  oj2 <- reshape2::melt(oj, measure.vars=boundingBoxX, value.name="Xum",
-                        variable.name="index_X")
+  oj2 <- melt_cols(oj, measure=boundingBoxX, value.name="Xum",
+                   variable.name="index_X")
 
-  oj2 <- reshape2::melt(oj2, measure.vars=boundingBoxY, value.name="Yum",
-                        variable.name="index_Y")
+  oj2 <- melt_cols(oj2, measure=boundingBoxY, value.name="Yum",
+                   variable.name="index_Y")
 
   oj2$index_X <- lapply(oj2$index_X, function(x) strsplit(as.character(x), "X")[[1]][[2]])
 
@@ -497,10 +493,6 @@ spotrExtractSpotsObjectJ <- function(SF){
 
 #' @export
 extr_Meshes <- function(dataloc, sep=",", turn=TRUE, mag, cellList=FALSE){
-  if (!requireNamespace("shotGroups", quietly = TRUE)) {
-    inp <- readline("Package 'shotGroups' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("shotGroups")}else{stop("Canceled")}
-  }
   if(substr(dataloc, nchar(dataloc)-3, nchar(dataloc))==".txt"){
     MESH <- utils::read.table(dataloc, header=T, sep=sep)
   }
@@ -513,7 +505,7 @@ extr_Meshes <- function(dataloc, sep=",", turn=TRUE, mag, cellList=FALSE){
   }
   MESH$cellID <- paste(MESH$cell, MESH$frame, sep="_")
   if("max.length"%in%colnames(MESH)==F){
-    bblist <- lapply(unique(MESH$cellID), function(x) as.numeric(suppressWarnings(shotGroups::getMinBBox(data.frame(x= MESH[MESH$cellID==x,]$X, y=MESH[MESH$cellID==x,]$Y))[c("width","height")])))
+    bblist <- lapply(unique(MESH$cellID), function(x) as.numeric(min_bbox(MESH[MESH$cellID==x,]$X, MESH[MESH$cellID==x,]$Y)[c("width","height")]))
     lengthlist <- lapply(c(1:length(bblist)), function(x) max(bblist[[x]]))
     MESHb <- data.frame("cellID"=unique(MESH$cellID), "max.length" = unlist(lengthlist))
     if("max.width"%in%colnames(MESH)==F){
@@ -524,7 +516,7 @@ extr_Meshes <- function(dataloc, sep=",", turn=TRUE, mag, cellList=FALSE){
   }
 
   if("max.length"%in%colnames(MESH)==T&"max.width"%in%colnames(MESH)==F){
-    bblist <- lapply(unique(MESH$cellID), function(x) as.numeric(suppressWarnings(shotGroups::getMinBBox(data.frame(x= MESH[MESH$cellID==x,]$X, y=MESH[MESH$cellID==x,]$Y))[c("width","height")])))
+    bblist <- lapply(unique(MESH$cellID), function(x) as.numeric(min_bbox(MESH[MESH$cellID==x,]$X, MESH[MESH$cellID==x,]$Y)[c("width","height")]))
     widthlist <- lapply(c(1:length(bblist)), function(x) min(bblist[[x]]))
     MESHb <- data.frame("cellID"=unique(MESH$cellID), "max.width" = unlist(widthlist))
     MESH <- merge(MESH, MESHb)

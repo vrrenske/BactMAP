@@ -24,7 +24,7 @@ plotCellsTime(celdat,
   TIFF and mesh outline data from a timelapse movie as it was obtained by running \code{extr_OriginalCells}.
 }
   \item{updown}{
-  When \code{updown}==\code{TRUE}, a horizontal cell tower is made, otherwise, the cells are displayed left-right. \code{movie}=={TRUE} will overwrite this and return an animation instead.
+  When \code{updown}==\code{TRUE}, a horizontal cell tower is made, otherwise, the cells are displayed left-right. \code{movie}==\code{TRUE} will overwrite this and return an animation instead.
 }
   \item{movie}{
 When \code{movie} == \code{TRUE}, an animation made with \href{https://github.com/thomasp85/gganimate}{gganimate} is returned.

@@ -8,15 +8,11 @@
 ##########################################################
 
 
-##Dependencies:
-    #library(R.matlab)
+##Dependencies: R.matlab (Suggests)
 
 
 extr_Morphometrics_cellList <- function(morphpath){
-  if (!requireNamespace("R.matlab", quietly = TRUE)) {
-    inp <- readline("Package 'R.matlab' needed for this function to work. Press 'y' to install, or any other key to cancel.")
-    if(inp=="y"|inp=="Y"){utils::install.packages("R.matlab")}else{stop("Canceled")}
-  }
+  need_pkgs("R.matlab", "to read Morphometrics .mat files")
   morphdata <- R.matlab::readMat(morphpath)
   framenum <- 2*(1:(length(morphdata$frame)/2))
   for(u in framenum){
@@ -53,7 +49,6 @@ spotrExtractMorphMESH <- function(cellList){
 }
 
 extrMorphCell <- function(cell, l = TRUE){
-  print(c(cell$cellID, cell$frame))
   meshcell <- data.frame(cell$Xcont, cell$Ycont, cell$cellID, cell$area, cell$pole1, cell$pole2, cell$frame)
 
   #meshcell <- data.frame(cell$Xcont[1], cell$Ycont[1], cell$cellID[1], cell$area[1],
