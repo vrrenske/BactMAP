@@ -126,3 +126,9 @@ test_that("extr_ISBatch() and objectInBox() explain wrong input", {
   linked$ob_x <- linked$ob_y <- NULL # as in the example data VanFL_objWT
   expect_error(objectInBox(linked, i$mesh, mag = MAG), "already linked")
 })
+
+test_that("createPlotList() explains a NULL meshdata", {
+  s <- inp()$mj$spots_relative
+  # spotsInBox(...)$mesh is NULL without meshInOutput = TRUE
+  expect_error(createPlotList(s, NULL, mag = MAG, showPlot = FALSE), "meshInOutput")
+})

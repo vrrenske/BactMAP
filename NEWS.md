@@ -67,6 +67,7 @@ Found by running the wiki tutorials on the example data sets:
 * `plotTreeBasic(yscalechange = TRUE)` puts the values on the y axis as numbers; adding any layer failed with "default method not implemented for type 'list'". The tree lines use `linewidth`.
 * `createPlotList(viridis = TRUE)` works: the viridis option (e.g. `"magma"`) was used as a colour.
 * `extr_ISBatch()` gives a clear error for a missing file or another file type, and reads `.TXT`/`.CSV` too; `objectInBox()` explains when the objects have already been linked to cells and lack `ob_x`/`ob_y`.
+* `createPlotList(meshdata = NULL)` (e.g. `spotsInBox(...)$mesh` without `meshInOutput = TRUE`) gives a clear error instead of "replacement has 2 rows, data has 0".
 
 #### Faster processing
 

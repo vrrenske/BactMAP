@@ -169,6 +169,11 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
     if(missing(meshdata)) meshdata <- bm$mesh
     if(missing(mag)) mag <- bm$mag
   }
+  if(!missing(spotdata) && is.null(spotdata)) cli::cli_abort("{.arg spotdata} is {.code NULL}.")
+  if(!missing(meshdata) && is.null(meshdata)){
+    cli::cli_abort(c("{.arg meshdata} is {.code NULL}: give a mesh data frame, or leave {.arg meshdata} out.",
+                     "i" = "{.fn spotsInBox} returns the mesh only with {.code meshInOutput = TRUE}."))
+  }
   if(missing(mag)!=T&is.numeric(unlist(get(magnificationList,envir=magEnv)[mag]))==FALSE){
     stop("Magnification conversion factor not recognized. Please use addPixels2um('pixelName', pixelsize) to add your conversion factor")
   }

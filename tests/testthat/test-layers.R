@@ -40,6 +40,18 @@ test_that("stat_cell_projection() scales positions to the mean cell", {
   expect_equal(s2$y, c(2 / 3, 2 / 3, 0))
 })
 
+test_that("stat_cell_projection() uses one grid for all panels", {
+  s <- data.frame(x = c(1, 2, -3, 1, -1), y = c(0.5, 1, 0, 0.2, -0.2), length = c(4, 8, 12, 2, 2),
+                  width = c(2, 4, 2, 1, 1), f = c("a", "a", "a", "b", "b"))
+  p <- ggplot2::ggplot(s, ggplot2::aes(x, y, length = length, width = width)) +
+    stat_cell_projection(n = 10) + ggplot2::facet_wrap(~f)
+  d <- expect_no_warning(ggplot2::layer_data(p))
+  # panel a has the larger mean cell (length 8, width 8/3); panel b uses the same grid
+  expect_equal(range(d$x[d$PANEL == 2]), c(-4, 4))
+  expect_equal(range(d$y[d$PANEL == 2]), c(-4 / 3, 4 / 3))
+  expect_equal(sort(unique(d$x[d$PANEL == 1])), sort(unique(d$x[d$PANEL == 2])))
+})
+
 test_that("stat_demograph() and geom_cell_poles() rank cells by length per panel", {
   s <- data.frame(cell = c("a", "a", "b", "c"), pos = c(-1, 1, 0, 2), length = c(6, 6, 2, 10), f = c(1, 1, 1, 2))
   p <- ggplot2::ggplot(s, ggplot2::aes(y = pos, length = length, cell = cell)) + stat_demograph() + geom_cell_poles()

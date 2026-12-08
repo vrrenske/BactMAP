@@ -180,15 +180,19 @@ StatCellProjection <- ggplot2::ggproto("StatCellProjection", ggplot2::StatDensit
     }
     data$x <- scale_to_mean(data$x, data$length)
     data$y <- scale_to_mean(data$y, data$width)
-    data[is.finite(data$x) & is.finite(data$y), , drop = FALSE]
+    data <- data[is.finite(data$x) & is.finite(data$y), , drop = FALSE]
+    # the scales were trained on the unscaled positions: the density grid spans
+    # the scaled ones, widened to the mean cell (length x width) when known. One
+    # grid for all panels, so the raster has even steps when faceted.
+    half_mean <- function(size) if (is.null(size)) 0 else stats::ave(size, data$PANEL, FUN = function(s) mean(s, na.rm = TRUE)) / 2
+    data$grid_x <- max(abs(data$x), half_mean(data$length))
+    data$grid_y <- max(abs(data$y), half_mean(data$width))
+    data
   },
   compute_panel = function(self, data, scales, ...) {
-    # the scales were trained on the unscaled positions: use the range of the
-    # scaled ones, widened to the mean cell (length x width) when known
-    rx <- range(data$x)
-    ry <- range(data$y)
-    if (!is.null(data$length)) rx <- range(rx, c(-1, 1) * mean(data$length, na.rm = TRUE) / 2)
-    if (!is.null(data$width)) ry <- range(ry, c(-1, 1) * mean(data$width, na.rm = TRUE) / 2)
+    rx <- c(-1, 1) * data$grid_x[1]
+    ry <- c(-1, 1) * data$grid_y[1]
+    data$grid_x <- data$grid_y <- NULL
     grid <- list(x = list(dimension = function(...) rx), y = list(dimension = function(...) ry))
     ggplot2::ggproto_parent(ggplot2::StatDensity2d, self)$compute_panel(data, grid, ...)
   }
