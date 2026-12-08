@@ -63,22 +63,22 @@ plotTreeBasic <- function(phylo, extradata, yscalechange = FALSE, showClade = FA
     NodeNumber <- extradata$node[extradata$cell==cellNumber]
     phylo <- ggtree::groupClade(phylo, .node=NodeNumber)
     if(lines==T&colors==F){
-      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(linetype = .data[["group"]]), size=linesize, color=linecolor)
+      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(linetype = .data[["group"]]), linewidth=linesize, color=linecolor)
     }
     if(lines==F&colors==T){
-      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(color = .data[["group"]]), size=linesize)
+      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(color = .data[["group"]]), linewidth=linesize)
     }
     if(lines==T&colors==T){
-      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(linetype = .data[["group"]], color = .data[["group"]]), size=linesize)
+      gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, ggplot2::aes(linetype = .data[["group"]], color = .data[["group"]]), linewidth=linesize)
     }
   }
-  if(showClade!=TRUE){gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, size=linesize, color=linecolor)}
+  if(showClade!=TRUE){gP <- ggtree::ggtree(phylo, layout=layout, open.angle=open.angle, linewidth=linesize, color=linecolor)}
   if(!missing(extradata)){
   gP <- ggtree::`%<+%`(gP, extradata)
   }
   if(yscalechange==TRUE){
     if(missing(ydata)){stop("Variable 'ydata' missing. Don't know what values to put on the y axis. Please give the column name of your data as 'ydata' in the function")}
-    gP$data$y <- gP$data[,ydata]
+    gP$data$y <- gP$data[[ydata]] # a vector; [, ydata] gives a one-column table for tibbles
     gP <- gP + ggplot2::theme_classic() + ggplot2::xlab("Time") +  ggplot2::ylab(ydata)
   }
   return(gP)

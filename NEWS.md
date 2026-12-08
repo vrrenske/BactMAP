@@ -59,6 +59,15 @@ The old plot functions are unchanged and still work; for new plots the layers ar
 * `bactKymo()` and the other image plots accept a vector of cell numbers in `cells` (`if (cells != "all")` is an error for vectors in R >= 4.2).
 * `combineDataframes()` works with a list of one data frame.
 
+Found by running the wiki tutorials on the example data sets:
+
+* `plotOverlay()`:
+  * with `by = "condition"`, the object outlines in the length and width plots are drawn per object (they were joined into one line across all cells);
+  * objects and spots in cells without an outline are left out of the projection (they made an empty `NA` row of panels).
+* `plotTreeBasic(yscalechange = TRUE)` puts the values on the y axis as numbers; adding any layer failed with "default method not implemented for type 'list'". The tree lines use `linewidth`.
+* `createPlotList(viridis = TRUE)` works: the viridis option (e.g. `"magma"`) was used as a colour.
+* `extr_ISBatch()` gives a clear error for a missing file or another file type, and reads `.TXT`/`.CSV` too; `objectInBox()` explains when the objects have already been linked to cells and lack `ob_x`/`ob_y`.
+
 #### Faster processing
 
 * Turning cells (`meshTurn()`), finding spots in cells (`spotsInBox()`), object centres and pixel rotation are vectorised: the bounding box is computed once per cell, and the rotation for all rows at once. On the DnaX example `meshTurn()` and `spotsInBox()` are 3-4x faster; rotating raw image pixels is about 50x faster.

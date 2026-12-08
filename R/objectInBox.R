@@ -5,6 +5,13 @@
 
 objectInBox <- function(objectdata, meshdata, mag = "No_PixelCorrection"){
   meshdata <- legacy_mesh(meshdata)
+  if(!all(c("ob_x", "ob_y") %in% colnames(objectdata))){
+    if("ob_out_x" %in% colnames(objectdata)){
+      cli::cli_abort(c("{.arg objectdata} is already linked to cells (it has {.field ob_out_x}/{.field ob_out_y}).",
+                       i = "{.fn objectInBox} needs the object outlines as imported, with {.field ob_x}/{.field ob_y}."))
+    }
+    cli::cli_abort("{.arg objectdata} needs the columns {.field ob_x} and {.field ob_y} (the object outlines).")
+  }
   pixel2um <- unlist(get(magnificationList, envir=magEnv)[mag])
   message("Matching Object with Cell..")
 

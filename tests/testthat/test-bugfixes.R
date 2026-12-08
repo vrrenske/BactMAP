@@ -78,3 +78,51 @@ test_that("Oufti/MicrobeTracker spots are read by field name", {
   expect_equal(unlist(out2[1, c("l", "d", "x", "y", "position", "adj_Rsquared")]),
                c(l = 5, d = 0.3, x = 10, y = 20, position = 7, adj_Rsquared = 0.9))
 })
+
+# found by running the wiki tutorials on the example data
+
+test_that("plotOverlay(): objects without a cell outline get no group; outlines stay per object", {
+  i <- inp()
+  ob <- quietly(objectInBox(i$objects_raw, i$mesh, mag = MAG))
+  m <- combineDataframes(list(i$mesh), listofconditions = "a")$finalframe
+  ob <- combineDataframes(list(ob), listofconditions = "a")$finalframe
+  extra <- ob[ob$cell == ob$cell[1] & ob$frame == ob$frame[1], ]
+  extra$cell <- 9999 # a cell that has no outline
+  ob2 <- rbind(ob, extra)
+  p <- quietly(plotOverlay(m, objectdata = ob2, by = "condition", type = "all", quantiles = 2, quantiles_by = "max.length"))
+  # projection: no NA facet row
+  obl <- p$projection$layers[[2]]$data
+  expect_false(anyNA(obl$quantiles))
+  expect_false(9999 %in% obl$cell)
+  # length plot: one path per object
+  ld <- ggplot2::layer_data(p$length, 1)
+  expect_equal(length(unique(ld$group)), length(unique(obl$frameOB)))
+})
+
+test_that("plotTreeBasic(yscalechange = TRUE) puts the values on y as numbers", {
+  skip_if_not_installed("ggtree")
+  e <- ex_inp()
+  p <- quietly(plotTreeBasic(e$ssbb_phylos, e$ssbb_meanfluo, yscalechange = TRUE, ydata = "fluormean_D"))
+  expect_type(p$data$y, "double")
+  # layers can be added (failed with "default method not implemented for type 'list'")
+  expect_s3_class(quietly(ggplot2::ggplot_build(p + ggplot2::geom_point(ggplot2::aes(colour = fluormean_D)))), "ggplot_built")
+})
+
+test_that("createPlotList(viridis = TRUE) uses the option name as palette, not as a colour", {
+  s <- inp()$mj$spots_relative
+  out <- quietly(createPlotList(s, inp()$mj$mesh, groups = 2, mag = MAG, colorpalette = "magma", viridis = TRUE, showPlot = FALSE))
+  expect_s3_class(out$lengthplot, "ggplot")
+  expect_no_error(quietly(ggplot2::ggplot_build(out$lengthplot)))
+  expect_no_error(quietly(ggplot2::ggplotGrob(out$plottotal)))
+})
+
+test_that("extr_ISBatch() and objectInBox() explain wrong input", {
+  expect_error(extr_ISBatch("no_such_file.txt"), "not found")
+  f <- tempfile(fileext = ".xls"); writeLines("x", f)
+  expect_error(extr_ISBatch(f), "not .*xls")
+  i <- inp()
+  linked <- quietly(objectInBox(i$objects_raw, i$mesh, mag = MAG))
+  expect_s3_class(quietly(objectInBox(linked, i$mesh, mag = MAG)), "data.frame") # its own output can be linked again
+  linked$ob_x <- linked$ob_y <- NULL # as in the example data VanFL_objWT
+  expect_error(objectInBox(linked, i$mesh, mag = MAG), "already linked")
+})

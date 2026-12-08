@@ -234,7 +234,11 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   }
 
   if(viridis==TRUE){
-    colc <- colorpalette
+    # colorpalette is a viridis option ("magma", ...): its darkest colour is the background
+    heatcol <- colorpalette
+    colc <- list(ggplot2::scale_fill_viridis_c(option = colorpalette)$palette(0))
+  }else{
+    heatcol <- colc
   }
 
   if(groups>1){
@@ -304,7 +308,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   #create n-tile plots saved in a list.
   phlist <- list()
   for(n in 1:groups){
-    p <- heatmap(plist[[n]], mp, colc, viridis)
+    p <- heatmap(plist[[n]], mp, heatcol, viridis)
     p <- coplot(p, xmax, ymax, u=colc[[1]])
     phlist <- append(phlist, list(p))
   }
@@ -312,7 +316,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   u <- list()
   #do the same procedure for length/width heatmap plots
   mpL1 <- density_midpoint(pLD)
-  pLD <- heatmap(pLD, mpL1, colc,viridis)
+  pLD <- heatmap(pLD, mpL1, heatcol, viridis)
   if(viridis==FALSE){
     pLD <- pLD + ggplot2::theme_minimal() +
       ggplot2::theme(panel.background=ggplot2::element_rect(fill=colc[[1]]), panel.grid = ggplot2::element_blank())
@@ -324,7 +328,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   u$lengthplot <- pLD
 
   mpW1 <- density_midpoint(pWD)
-  pWD <- heatmap(pWD, mpW1, colc,viridis)
+  pWD <- heatmap(pWD, mpW1, heatcol, viridis)
   if(viridis==TRUE){
     pWD <- pWD + ggplot2::theme_minimal() +
       ggplot2::theme(panel.background=ggplot2::element_rect(fill=colc[[1]]), panel.grid = ggplot2::element_blank())
@@ -401,7 +405,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
   pall <- ggplot2::ggplot(MR, ggplot2::aes(x = .data[["Lcor"]], y = .data[["Dcor"]]))
   pall <- densityplot(pall)
   mppall <- density_midpoint(pall)
-  pall <- heatmap(pall, mppall, colc, viridis)
+  pall <- heatmap(pall, mppall, heatcol, viridis)
 
 
   if(!missing(meshdata)){
@@ -444,7 +448,7 @@ createPlotList <- function(spotdata,  meshdata, groups =4 , colorpalette="GreenY
         ggplot2::coord_cartesian(xlim=c(min(MR$Lcor, na.rm=T),max(MR$Lcor, na.rm=T)))
     }
     if(viridis==TRUE){
-      singopt <- viridissinglecols[[colc]]
+      singopt <- viridissinglecols[[heatcol]]
       p1his <- ggplot2::ggplot(allMRs[[n]], ggplot2::aes(x = .data[["Lcor"]])) +
         ggplot2::geom_density(fill=singopt, color=singopt) +
         ggplot2::theme_minimal() +

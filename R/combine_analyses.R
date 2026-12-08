@@ -271,7 +271,7 @@ plotOverlay <- function(meshdata,
     if(missing(objectdata)!=T){
       suppressMessages(
         objectdata <- objectdata %>%
-          dplyr::left_join(onlycells) %>%
+          dplyr::inner_join(onlycells) %>% # objects in cells without outline have no group
           dplyr::arrange(.data$frame, .data$cell, .data$obpath) %>%
           dplyr::mutate(frameOB = paste(.data$frame, .data$obID, sep="_"))
       )
@@ -297,7 +297,7 @@ plotOverlay <- function(meshdata,
     if(missing(spotdata)!=T){
       suppressMessages(
         spotdata <- spotdata %>%
-          dplyr::left_join(onlycells)
+          dplyr::inner_join(onlycells) # spots in cells without outline have no group
       )
 
       if(by=="channel"|by=="both"){
@@ -361,7 +361,7 @@ plotOverlay <- function(meshdata,
       }
 
       if(by=="condition"){
-        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_x"]]), color=objectcolor[1], alpha=0.5)
+        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_x"]], group = .data[["frameOB"]]), color=objectcolor[1], alpha=0.5)
       }
     }
     if(missing(spotdata)!=T){
@@ -400,7 +400,7 @@ plotOverlay <- function(meshdata,
                                             ggplot2::scale_color_manual(values=objectcolor)
       }
       if(by=="condition"){
-        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_y"]]), color=objectcolor[1], alpha=0.5)
+        plot <- plot + ggplot2::geom_path(data=objectdata, ggplot2::aes(x = .data[["number"]], y = .data[["ob_out_y"]], group = .data[["frameOB"]]), color=objectcolor[1], alpha=0.5)
       }
     }
     if(missing(spotdata)!=T){

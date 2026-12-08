@@ -320,10 +320,17 @@ extr_MicrobeJ <- function(dataloc,
 ##ISBatch
 #' @export
 extr_ISBatch <- function(dataloc, seperator=",", cellList=FALSE){
-  if(substr(dataloc, nchar(dataloc)-3, nchar(dataloc))==".txt"){
+  if(!file.exists(dataloc)){
+    cli::cli_abort("File {.file {dataloc}} not found.")
+  }
+  ext <- tolower(sub("^.*\\.", "", basename(dataloc)))
+  if(!ext %in% c("txt", "csv")){
+    cli::cli_abort("{.fn extr_ISBatch} reads ISBatch/peakfitter output saved as {.file .txt} (tab separated) or {.file .csv}, not {.file .{ext}}.")
+  }
+  if(ext=="txt"){
     SPOTS <- utils::read.table(dataloc, header=T, sep="\t")
   }
-  if(substr(dataloc, nchar(dataloc)-3, nchar(dataloc))==".csv"){
+  if(ext=="csv"){
     SPOTS <- utils::read.csv(dataloc, header=T, sep=seperator)
   }
   SPOTS$frame  <- SPOTS$slice
