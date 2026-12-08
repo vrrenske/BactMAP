@@ -29,7 +29,7 @@ The old plot functions are unchanged and still work; for new plots the layers ar
 
 #### Importers tested on real data
 
-* `extr_Oufti()` reads MicrobeTracker `.mat` files (a cell list per frame) as well as Oufti ones. MATLAB v7.3 (HDF5) files, which Oufti uses for large data sets, give a clear error that suggests the CSV export. `mean.signal` / `sd.signal` were never computed from `signal1`; they now are.
+* `extr_Oufti()` reads MicrobeTracker `.mat` files (a cell list per frame) as well as Oufti ones. Spot fields are read by name, as MicrobeTracker stores them in another order (`l, magnitude, w, h, b, d, x, y, positions`); its extra fields are kept. MATLAB v7.3 (HDF5) files, which Oufti uses for large data sets, give a clear error that suggests the CSV export. `mean.signal` / `sd.signal` were never computed from `signal1`; they now are.
 * `getFilesIlastik()`:
   * reads multi-page TIFF stacks, one frame per page (using the table's `timestep`), and several stacks in one folder;
   * pairs each `<name>_Object Predictions.tif(f)` with its own `<name>_table.csv`, and ignores other files (e.g. the `.h5` export);

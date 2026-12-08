@@ -64,3 +64,17 @@ test_that("plotOverlay() works with object data alone", {
   ob <- combineDataframes(list(ob), listofconditions = "a")$finalframe
   expect_s3_class(quietly(plotOverlay(objectdata = ob, by = "condition", type = "projection")), "ggplot")
 })
+
+test_that("Oufti/MicrobeTracker spots are read by field name", {
+  mt <- list(11.6, 3.2, 4.4, 0.05, 0.5, -0.5, 21.8, 735, 13)
+  dim(mt) <- c(9, 1, 1)
+  dimnames(mt) <- list(c("l", "magnitude", "w", "h", "b", "d", "x", "y", "positions"), NULL, NULL)
+  out <- extr_OuftiSpots(list(spots = list(mt), frame = 1, cell = 2))
+  expect_equal(unlist(out[1, c("l", "d", "x", "y", "position", "magnitude")]),
+               c(l = 11.6, d = -0.5, x = 21.8, y = 735, position = 13, magnitude = 3.2))
+  # without names: the Oufti order
+  ou <- list(5, 0.3, 10, 20, 7, 0.9, matrix(1:4, 2))
+  out2 <- extr_OuftiSpots(list(spots = list(ou), frame = 1, cell = 1))
+  expect_equal(unlist(out2[1, c("l", "d", "x", "y", "position", "adj_Rsquared")]),
+               c(l = 5, d = 0.3, x = 10, y = 20, position = 7, adj_Rsquared = 0.9))
+})

@@ -88,16 +88,27 @@ extr_OuftiMat <- function(cellList){
 
 extr_OuftiSpots <- function(cellList){
   spots <- cellList$spots
+  # Oufti stores the fields l, d, x, y, positions, adj_Rsquared, CI_xy;
+  # MicrobeTracker l, magnitude, w, h, b, d, x, y, positions. Read them by name,
+  # by position (the Oufti order) only when the names are missing.
+  oufti_fields <- c("l", "d", "x", "y", "position", "adj_Rsquared", "CI_xy")
   spottotal <- lapply(seq_along(spots), function(n){
-    l <- spots[[n]][1]
-    d <- spots[[n]][2]
-    x <- spots[[n]][3]
-    y <- spots[[n]][4]
-    position <- spots[[n]][5]
-    adj_Rsquared <- spots[[n]][6]
-    CI_xy <- spots[[n]][7]
-    spotframe <- data.frame("l"=t(l[[1]]), "d"=t(d[[1]]), "x"=t(x[[1]]), "y"=t(y[[1]]), "position" = t(position[[1]]), "adj_Rsquared" = t(adj_Rsquared[[1]]), "CI_xy" =paste(CI_xy[[1]]))
-    if(nrow(spotframe)==0) return(NULL)
+    s <- spots[[n]]
+    if (length(s) == 0) return(NULL)
+    nm <- dimnames(s)[[1]]
+    if (is.null(nm) || !all(c("l", "d", "x", "y") %in% nm)) nm <- oufti_fields[seq_along(s)]
+    nm[nm == "positions"] <- "position"
+    l <- as.vector(s[[match("l", nm)]])
+    if (length(l) == 0) return(NULL)
+    spotframe <- data.frame(l = l)
+    for (f in setdiff(nm, "l")) {
+      v <- s[[match(f, nm)]]
+      v <- if (f == "CI_xy") paste(v) else as.vector(v)
+      if (length(v) == 0) next
+      spotframe[[f]] <- rep_len(v, length(l))
+    }
+    first <- intersect(c("l", "d", "x", "y", "position"), names(spotframe))
+    spotframe <- spotframe[c(first, setdiff(names(spotframe), first))]
     spotframe$frame <- cellList$frame[n]
     spotframe$cell <- cellList$cell[n]
     spotframe
