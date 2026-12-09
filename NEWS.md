@@ -27,6 +27,13 @@ New ggplot2 layers that work on the flat tables of a bactmap (`as.data.frame(bm,
 
 The old plot functions are unchanged and still work; for new plots the layers are recommended.
 
+#### Import of segmentation masks
+
+* New `extr_Mask()`: cell outlines, length, width and area straight from segmentation masks (Omnipose, Cellpose, MiSiC, ...), without MicrobeJ in between. It reads label masks (one number per cell) and binary masks (separate patches), as single TIFFs, multi-page stacks (one frame per page), several files or a folder, and returns a bactmap.
+  * The length is measured along the midline: a smooth curve along the medial axis of the cell, extended to the outline at both poles, so curved cells get their real length (on synthetic straight and curved cells within 2% of the true length; on curved MiSiC cells up to twice the bounding-box length). The width is twice the distance from the midline to the outline: `width` the largest, `mean_width` the mean. The midlines are kept in `x$extra$midlines`.
+  * Optionally links objects from a second mask (e.g. a segmentation of the fluorescence) and spots from a table (columns `x`, `y` in pixels and `frame`) to the cells.
+  * Cells touching the image edge and specks under `min_area` pixels are left out.
+
 #### Importers tested on real data
 
 * `extr_Oufti()` reads MicrobeTracker `.mat` files (a cell list per frame) as well as Oufti ones. Spot fields are read by name, as MicrobeTracker stores them in another order (`l, magnitude, w, h, b, d, x, y, positions`); its extra fields are kept. MATLAB v7.3 (HDF5) files, which Oufti uses for large data sets, give a clear error that suggests the CSV export. `mean.signal` / `sd.signal` were never computed from `signal1`; they now are.

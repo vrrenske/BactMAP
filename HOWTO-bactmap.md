@@ -19,6 +19,16 @@ bactmap object. Give the pixel size with `mag`, so that sizes are in micron:
 # bm <- extr_Oufti("myOuftiFile.mat", mag = "100x_DVMolgen")
 ```
 
+Segmentation masks (Omnipose, Cellpose, MiSiC, ...) are read with `extr_Mask()`. It measures the
+cell length along a midline that follows curved cells, and can link objects from a second mask and
+spots from a table:
+
+```r
+# bm <- extr_Mask("phase_cp_masks.tif", mag = "100x_DVMolgen",
+#                 objects = "foci_masks.tif", spots = "spots.csv")  # spot positions in pixels
+# bm$extra$midlines  # the midline of every cell, in pixels
+```
+
 You can also convert old data frames, or the output of `spotsInBox()`, with `as_bactmap()`:
 
 ```r
