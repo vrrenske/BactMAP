@@ -1,34 +1,5 @@
 # extr_Mask(): cells from segmentation masks, with the length along the midline
-
-# A mask with cells of known length: the pixels whose centre lies within `h` of
-# a centre curve (straight rods and arcs with round ends).
-curve_dist <- function(px, py, cv) {
-  out <- rep(Inf, length(px))
-  for (i in seq_len(nrow(cv) - 1)) {
-    a <- cv[i, ]; b <- cv[i + 1, ]
-    t <- pmin(1, pmax(0, ((px - a[1]) * (b[1] - a[1]) + (py - a[2]) * (b[2] - a[2])) / sum((b - a)^2)))
-    out <- pmin(out, sqrt((px - a[1] - t * (b[1] - a[1]))^2 + (py - a[2] - t * (b[2] - a[2]))^2))
-  }
-  out
-}
-draw_cell <- function(m, id, cv, h) {
-  m[curve_dist(col(m) - 0.5, row(m) - 0.5, cv) <= h] <- id
-  m
-}
-rod <- function(cx, cy, L, ang) { s <- seq(-L / 2, L / 2, length.out = 30); cbind(cx + s * cos(ang), cy + s * sin(ang)) }
-arc <- function(cx, cy, R, phi, rot) { a <- seq(-phi / 2, phi / 2, length.out = 150) + rot; cbind(cx + R * cos(a), cy + R * sin(a)) }
-
-mask_fixture <- function() {
-  m <- matrix(0, 120, 200)
-  m <- draw_cell(m, 1, rod(30, 30, 20, 0), 4)          # straight, length 28
-  m <- draw_cell(m, 2, rod(80, 30, 20, pi / 2), 4)     # upright, length 28
-  m <- draw_cell(m, 3, rod(140, 30, 30, 0.6), 4)       # oblique, length 38
-  m <- draw_cell(m, 4, arc(60, 90, 22, 3, 0), 4)       # curved: 22 * 3 + 8 = 74
-  m <- draw_cell(m, 5, rod(150, 90, 6, 0), 4)          # short, length 14
-  m[118:120, 190:200] <- 6                              # touches the edge
-  m[60, 100] <- 7                                       # a speck
-  list(m = m, length = c(28, 28, 38, 74, 14))
-}
+# (mask_fixture() is in helper-masks.R)
 
 test_that("extr_Mask() measures the length along the midline", {
   skip_if_not_installed("terra"); skip_if_not_installed("deldir")

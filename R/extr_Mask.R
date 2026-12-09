@@ -63,6 +63,8 @@
 #'   for stacks, \code{frame} (or \code{slice}, counted from 1). Positions use
 #'   the ImageJ convention: the top-left corner of the image is (0, 0).
 #' @return A \code{bactmap} object (see \code{\link{new_bactmap}}).
+#' @seealso \code{\link{extr_Outlines}} for the outline text files of Cellpose
+#'   and Omnipose, and ImageJ ROIs.
 #' @examples
 #' \dontrun{
 #' bm <- extr_Mask("phase_cp_masks.tif", mag = "100x_DVMolgen")
@@ -88,13 +90,7 @@ extr_Mask <- function(masks, mag = "No_PixelCorrection", type = c("auto", "label
   cells <- lapply_progress(seq_along(labels), function(k) {
     mask_cells(labels[[k]], frame = k, min_area = min_area, exclude_edge = exclude_edge, smooth = smooth)
   }, label = "Measuring cells")
-  midlines <- dplyr::bind_rows(lapply(cells, `[[`, "midlines"))
-  MESH <- dplyr::bind_rows(lapply(cells, `[[`, "mesh"))
-  if (nrow(MESH) == 0) cli::cli_abort("No cells found in the masks (with {.arg min_area} = {min_area}).")
-  MESH <- meshTurn(MESH)
-
-  outlist <- list(mesh = MESH, pixel2um = p2um, midlines = midlines)
-
+  obs <- NULL
   if (!is.null(objects)) {
     olayers <- mask_layers(objects)
     if (length(olayers) != length(layers)) {
@@ -104,10 +100,26 @@ extr_Mask <- function(masks, mag = "No_PixelCorrection", type = c("auto", "label
     obs <- dplyr::bind_rows(lapply(seq_along(olabels), function(k) {
       mask_objects(olabels[[k]], frame = k, min_area = objects_min_area)
     }))
+  }
+  outline_import(cells, p2um, mag, obs, spots, source = "Mask",
+                 none = paste0("No cells found in the masks (with {.arg min_area} = ", min_area, ")."))
+}
+
+# Shared ending of extr_Mask() and extr_Outlines(): `cells` is a list (one per
+# frame) of list(mesh, midlines); `obs` the objects as objectInBox() takes them.
+outline_import <- function(cells, p2um, mag, obs, spots, source, none) {
+  midlines <- dplyr::bind_rows(lapply(cells, `[[`, "midlines"))
+  MESH <- dplyr::bind_rows(lapply(cells, `[[`, "mesh"))
+  if (nrow(MESH) == 0) cli::cli_abort(none)
+  MESH <- meshTurn(MESH)
+
+  outlist <- list(mesh = MESH, pixel2um = p2um, midlines = midlines)
+
+  if (!is.null(obs)) {
     if (nrow(obs) > 0) {
       outlist$object_relative <- suppressMessages(objectInBox(obs, MESH, mag = mag))
     } else {
-      cli::cli_inform("No objects found in the object masks.")
+      cli::cli_inform("No objects found.")
     }
   }
 
@@ -118,7 +130,7 @@ extr_Mask <- function(masks, mag = "No_PixelCorrection", type = c("auto", "label
     if (nrow(rel) > 0) outlist$spots_relative <- rel
   }
 
-  out <- finish_import(outlist, "Mask")
+  out <- finish_import(outlist, source)
   if (inherits(out, "bactmap")) { # mean_width is an extra column: in the unit of the other sizes
     cells <- .subset2(out, "cells")
     cells$mean_width <- cells$mean_width * bm_meta(out)$pixel_size
@@ -268,8 +280,11 @@ cell_midline <- function(x, y, trim = 0.8) {
       deldir::deldir(x + eps * sin(1.7 * i), y + eps * cos(2.3 * i)))))
     v$dirsgs
   }, error = function(e) NULL)
-  d <- voronoi(1e-4)
-  if (is.null(d)) d <- voronoi(1e-2)
+  d <- NULL
+  for (eps in c(1e-4, 1e-2, 0.05, 0.1)) { # smooth, evenly spaced outlines may need more
+    d <- voronoi(eps)
+    if (!is.null(d)) break
+  }
   if (is.null(d) || nrow(d) == 0) return(NULL)
   in1 <- point_in_polygon(d$x1, d$y1, x, y) == 1
   in2 <- point_in_polygon(d$x2, d$y2, x, y) == 1
@@ -393,8 +408,13 @@ ray_hit <- function(px, py, dx, dy, x, y) {
 ## ---- cells and objects of one frame -----------------------------------------
 
 mask_cells <- function(lab, frame, min_area, exclude_edge, smooth) {
-  ol <- label_outlines(lab, min_area, exclude_edge)
-  if (is.null(ol)) return(list(mesh = NULL, midlines = NULL))
+  measure_outlines(label_outlines(lab, min_area, exclude_edge), frame, smooth)
+}
+
+# Length, width and midline of each outline in `ol` (columns value, X, Y, area;
+# one ring per value, in image coordinates).
+measure_outlines <- function(ol, frame, smooth) {
+  if (is.null(ol) || nrow(ol) == 0) return(list(mesh = NULL, midlines = NULL))
   per <- split(ol, ol$value)
   res <- lapply(per, function(o) {
     r <- smooth_ring(o$X, o$Y, step = 0.5, width = smooth)
@@ -417,8 +437,11 @@ mask_cells <- function(lab, frame, min_area, exclude_edge, smooth) {
 
 # Object outlines of one frame, as objectInBox() expects them.
 mask_objects <- function(lab, frame, min_area) {
-  ol <- label_outlines(lab, min_area)
-  if (is.null(ol)) return(NULL)
+  outline_objects(label_outlines(lab, min_area), frame)
+}
+
+outline_objects <- function(ol, frame) {
+  if (is.null(ol) || nrow(ol) == 0) return(NULL)
   ol$obpath <- stats::ave(ol$X, ol$value, FUN = seq_along)
   data.frame(ob_x = ol$X, ob_y = ol$Y, frame = frame, obID = paste(frame, ol$value, sep = "_"),
              obpath = ol$obpath, obarea = ol$area)

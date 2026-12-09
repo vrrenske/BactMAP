@@ -11,3 +11,6 @@ tests/testthat/fixtures/oufti_objects.csv
 tests/testthat/fixtures/ilastik/
 tests/testthat/fixtures/supersegger/
 data-raw/make_real_fixtures.R
+
+# Omnipose example data (unpublished)
+omnipose_exampledata/

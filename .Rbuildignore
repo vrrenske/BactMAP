@@ -12,3 +12,5 @@
 ^Rplots\.pdf$
 ^\.Rhistory$
 ^HOWTO-bactmap\.md$
+^omnipose_exampledata$
+^bactmap-docs\.html$

@@ -29,6 +29,14 @@ spots from a table:
 # bm$extra$midlines  # the midline of every cell, in pixels
 ```
 
+`extr_Outlines()` does the same from outlines: the `_cp_outlines.txt` files of Cellpose and
+Omnipose, or ImageJ ROIs (a `RoiSet.zip` or `.roi` files):
+
+```r
+# bm <- extr_Outlines("phase_cp_outlines.txt", mag = "100x_DVMolgen")
+# bm <- extr_Outlines("RoiSet.zip", mag = "100x_DVMolgen", image_size = "phase.tif")
+```
+
 You can also convert old data frames, or the output of `spotsInBox()`, with `as_bactmap()`:
 
 ```r

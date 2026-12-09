@@ -105,3 +105,7 @@ ggplot2::ggplot(as.data.frame(bm, table = "outlines"), ggplot2::aes(x, y, group 
   geom_cell_outline()
 }
 }
+\seealso{
+\code{\link{extr_Outlines}} for the outline text files of Cellpose
+  and Omnipose, and ImageJ ROIs.
+}
